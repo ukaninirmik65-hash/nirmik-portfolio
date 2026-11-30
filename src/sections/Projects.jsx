@@ -138,9 +138,12 @@ function Card({ project, index }) {
               href={project.live}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`${project.name} live demo (new tab)`}
+              className="project-live-link"
+              title="Explore Live Project"
+              data-tooltip="Explore Live Project"
+              aria-label={`${project.name} live preview (new tab)`}
             >
-              Live demo <Icon name="arrow" size={16} />
+              Live Preview <Icon name="arrow" size={16} />
             </a>
           ) : (
             <span>Source available</span>
