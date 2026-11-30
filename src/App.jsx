@@ -1,6 +1,7 @@
 import BrandLogo from "./components/BrandLogo.jsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  AnimatePresence,
   MotionConfig,
   motion,
   useScroll,
@@ -22,7 +23,11 @@ import { Services, Process, FAQ } from "./sections/Services.jsx";
 import Contact from "./sections/Contact.jsx";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
-import GoogleAnalytics from "./components/GoogleAnalytics.jsx";
+import GoogleAnalytics, { revokeGoogleAnalytics } from "./components/GoogleAnalytics.jsx";
+import LoadingScreen from "./components/LoadingScreen.jsx";
+import CookieConsent from "./components/CookieConsent.jsx";
+import useCookieConsent from "./hooks/useCookieConsent.js";
+import { consentChoices } from "./utils/consent.js";
 
 function Progress() {
   const { scrollYProgress } = useScroll();
@@ -37,17 +42,28 @@ function Progress() {
   );
 }
 export default function App() {
+  const [isLoading, setIsLoading] = useState(true);
   const [service, setService] = useState("");
   const [contactRequest, setContactRequest] = useState(0);
+  const [consent, chooseConsent] = useCookieConsent();
+  const [cookieSettingsRequest, setCookieSettingsRequest] = useState(0);
+  const analyticsAllowed = consent === consentChoices.accepted;
+  useEffect(() => {
+    if (consent === consentChoices.rejected) revokeGoogleAnalytics();
+  }, [consent]);
   const discussService = (value) => {
     setService(value);
     setContactRequest((request) => request + 1);
   };
   return (
     <MotionConfig reducedMotion="user">
-      <Analytics />
-      <SpeedInsights />
-      <GoogleAnalytics />
+      <AnimatePresence>
+        {isLoading && <LoadingScreen onComplete={() => setIsLoading(false)} />}
+      </AnimatePresence>
+      {!isLoading && <>
+      {analyticsAllowed && <Analytics />}
+      {analyticsAllowed && <SpeedInsights />}
+      {analyticsAllowed && <GoogleAnalytics />}
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -91,10 +107,23 @@ export default function App() {
           ))}
         </nav>
         <div className="footer-bottom">
+          <button
+            type="button"
+            className="footer-cookie-settings"
+            onClick={() => setCookieSettingsRequest((value) => value + 1)}
+          >
+            Cookie settings
+          </button>
           <span>© {new Date().getFullYear()} Nirmik Ukani</span>
           <span>Gujarat, India · Built with React</span>
         </div>
       </footer>
+      <CookieConsent
+        consent={consent}
+        onChoose={chooseConsent}
+        openRequest={cookieSettingsRequest}
+      />
+      </>}
     </MotionConfig>
   );
 }

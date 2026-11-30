@@ -30,8 +30,15 @@
         document.querySelector('link[rel="icon"]').href = document.documentElement.dataset.theme === "light" ? "/favicon-light.svg?v=nu-fold" : "/favicon.svg?v=nu-fold";
       } catch {}
     </script>
+    <style>
+      #app-boot-loader { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #141714; color: #f0f0e8; font: 500 12px/1.4 system-ui, sans-serif; }
+      #app-boot-loader span { width: min(220px, 58vw); height: 2px; margin-top: 14px; display: block; background: #343d2f; }
+      :root[data-theme="light"] #app-boot-loader { background: #f5f4ec; color: #23291f; }
+      :root[data-theme="light"] #app-boot-loader span { background: #ccd3bf; }
+    </style>
   </head>
   <body>
+    <div id="app-boot-loader" role="status" aria-label="Loading portfolio: 0%">Loading portfolio 0%<span></span></div>
     <noscript
       >This portfolio uses JavaScript. Contact Nirmik at
       <a href="mailto:ukaninirmik65@gmail.com">ukaninirmik65@gmail.com</a> or

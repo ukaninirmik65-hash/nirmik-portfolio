@@ -27,6 +27,7 @@ export default function GoogleAnalytics() {
   useEffect(() => {
     if (!import.meta.env.PROD || !isMeasurementId) return undefined;
 
+    window[`ga-disable-${measurementId}`] = false;
     window.dataLayer = window.dataLayer || [];
     window.gtag = window.gtag || function gtag(...args) {
       window.dataLayer.push(args);
@@ -53,4 +54,10 @@ export default function GoogleAnalytics() {
   }, []);
 
   return null;
+}
+
+export function revokeGoogleAnalytics() {
+  if (!isMeasurementId) return;
+  window[`ga-disable-${measurementId}`] = true;
+  window.gtag?.("consent", "update", { analytics_storage: "denied" });
 }
