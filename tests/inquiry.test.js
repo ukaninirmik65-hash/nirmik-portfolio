@@ -105,11 +105,11 @@ test("email and WhatsApp safely encode the complete brief", () => {
 test("confirmed project statuses, experience and skill boundaries remain accurate", () => {
   assert.equal(experience.length, 4);
   assert.equal(services.length, 7);
-  assert.equal(projects.length, 7);
-  assert.equal(projects.filter((p) => p.status === "Completed").length, 5);
+  assert.equal(projects.length, 5);
+  assert.equal(projects.filter((p) => p.status === "Completed").length, 4);
   assert.deepEqual(
     projects.filter((p) => p.status === "In Progress").map((p) => p.id),
-    ["atal", "motiwala"],
+    ["atal"],
   );
   assert.deepEqual(
     skills.filter((s) => s.category === "Beginner").map((s) => s.name),

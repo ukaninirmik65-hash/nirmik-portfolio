@@ -14,25 +14,11 @@ function Cover({ project }) {
         <em>Organized.</em>
       </>
     ),
-    agency: (
-      <>
-        Digital.
-        <br />
-        <em>Different.</em>
-      </>
-    ),
     atal: (
       <>
         Atal
         <br />
         <em>Kriya.</em>
-      </>
-    ),
-    motiwala: (
-      <>
-        Motiwala
-        <br />
-        <em>Perfumes.</em>
       </>
     ),
   };
@@ -190,7 +176,7 @@ export default function Projects() {
                 onClick={() => setFilter(item)}
               >
                 {item}
-                {item === "All work" && <span>07</span>}
+                {item === "All work" && <span>{projects.length}</span>}
               </button>
             ))}
           </div>

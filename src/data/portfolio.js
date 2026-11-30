@@ -156,28 +156,12 @@ export const projects = [
     status: "Completed",
     type: "Interactive browser game",
     repo: github + "Tetris-Game",
-    live: null,
+    live: "https://tetris-six-eosin.vercel.app/",
     color: "purple",
     description:
       "A Canvas-based falling-block game with keyboard movement, rotation, collision detection, line clearing, sounds, and saved high scores.",
     technologies: ["JavaScript", "Canvas API", "HTML", "CSS"],
-    note: "Browser-local high-score storage. The previously configured live deployment was unavailable; source code is linked.",
-  },
-  {
-    id: "agency",
-    name: "Digital Marketing Agency",
-    category: "React",
-    status: "Completed",
-    type: "Marketing website",
-    repo: github + "demo",
-    live: null,
-    color: "sand",
-    description:
-      "A component-based marketing interface with services, case study, about, and contact sections.",
-    technologies: ["React", "TypeScript", "Tailwind CSS", "Vite"],
-    note: "The repository credits a Figma design source. No marketing results or client relationship are claimed. The previous demo deployment was unavailable.",
-    credit:
-      "https://www.figma.com/design/mZd5TC8N9zjukCaMBZNlKp/Digital-Marketing-Agency-Website",
+    note: "Browser-local high-score storage. Try the live game or review the source code.",
   },
   {
     id: "atal",
@@ -192,20 +176,6 @@ export const projects = [
       "An employee self-service frontend prototype for attendance, leave requests, expenses, and mock field-location workflows.",
     technologies: ["React", "Tailwind CSS", "React Router", "Leaflet"],
     note: "Mock authentication and localStorage data. Backend integration, real tracking, and some screens remain pending.",
-  },
-  {
-    id: "motiwala",
-    name: "Motiwala Perfumes Clone",
-    category: "Websites",
-    status: "In Progress",
-    type: "Practice clone",
-    repo: github + "motiwalaperfumes-clone",
-    live: null,
-    color: "sand",
-    description:
-      "A perfume website recreation featuring a custom image slider, product showcase grid, and responsive styling.",
-    technologies: ["HTML", "CSS", "JavaScript"],
-    note: "An in-progress practice recreation of Motiwala Perfumes. Not an original brand or claimed client engagement.",
   },
 ];
 

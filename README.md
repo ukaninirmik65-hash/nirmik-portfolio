@@ -94,14 +94,14 @@ SHA-256 of both supplied and shipped image:
 
 ## Project accuracy
 
-All seven projects use the actual supplied GitHub repositories. Completion statuses follow the owner's explicit confirmation:
+All five listed projects use the actual supplied GitHub repositories and have an available live project link. Completion statuses follow the owner's explicit confirmation:
 
-- Completed: ERP-App, Tetris Game, Anita Jewellery, Neelmadhav Public School, Digital Marketing Agency.
-- In Progress: Atal Kriya (`atakKriya-2.O`), Motiwala Perfumes Clone.
+- Completed: ERP-App, Tetris Game, Anita Jewellery, Neelmadhav Public School.
+- In Progress: Atal Kriya (`atakKriya-2.O`).
 
-Scope disclosures explain ERP's pending modules, Anita's frontend-only storefront, school content placeholders, Atal Kriya's mock/localStorage prototype, and Motiwala's practice-clone nature. The agency project links its credited Figma source. No client relationship is inferred from a repository name.
+Scope disclosures explain ERP's pending modules, Anita's frontend-only storefront, school content placeholders, and Atal Kriya's mock/localStorage prototype. No client relationship is inferred from a repository name.
 
-Anita and school previews are screenshots from their real deployments. Other projects have explicitly labeled illustrated covers, not simulated screenshots. Prior unavailable Tetris/agency deployment links are omitted. ERP and Atal Kriya live demos open login screens; no real credentials are supplied by this portfolio. External deployments may change independently.
+Anita and school previews are screenshots from their real deployments. Other projects have explicitly labeled illustrated covers, not simulated screenshots. ERP and Atal Kriya live demos open login screens; no real credentials are supplied by this portfolio. External deployments may change independently.
 
 ## Vercel deployment
 
