@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, useReducedMotion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { Icon } from "./UI.jsx";
 import { laptopPose } from "../utils/scrollProgress.js";
 import "../styles/cinematic.css";
@@ -29,12 +29,24 @@ export default function ProjectLaptopMockup({ project }) {
     return () => { query.removeEventListener("change", update); heightQuery.removeEventListener("change", update); };
   }, []);
   const staticScene = reduce;
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start 20%", "end 90%"],
-  });
-  const { scrollYProgress: compactProgress } = useScroll({ target: trackRef, offset: [shortViewport ? "start 30%" : "start 50%", "end 90%"] });
-  const progress = useTransform(() => compact ? compactProgress.get() : scrollYProgress.get());
+  const progress = useMotionValue(0);
+  useEffect(() => {
+    if (reduce) return;
+    let frame;
+    const measure = () => {
+      const target = compact ? trackRef.current : sectionRef.current;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const start = compact ? 0 : innerHeight * 0.2;
+      const distance = rect.height - innerHeight * (compact ? 1 : 0.7);
+      progress.set(Math.max(0, Math.min(1, (start - rect.top) / Math.max(1, distance))));
+    };
+    const update = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
+  }, [compact, reduce, progress]);
   const smoothProgress = useSpring(progress, { stiffness: 180, damping: 30, mass: 0.35 });
   const lidRotation = useTransform(smoothProgress, (value) => laptopPose(value).lidRotation);
   const screenOpacity = useTransform(smoothProgress, (value) => laptopPose(value).screenOpacity);
@@ -75,7 +87,7 @@ export default function ProjectLaptopMockup({ project }) {
             </div>
             <div className="laptop-hinge" />
             <motion.div className="laptop-lid" style={{ rotateX: staticScene ? -9 : lidRotation }}>
-              <div className="laptop-lid-back"><span>NU<span>CRAFTED WITH CARE</span></span></div>
+              <div className="laptop-lid-back"><svg className="laptop-apple-logo" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M17.05 12.54c.03 3.23 2.83 4.3 2.86 4.32-.02.08-.45 1.54-1.48 3.05-.89 1.3-1.81 2.6-3.27 2.63-1.43.03-1.89-.85-3.52-.85-1.63 0-2.14.82-3.49.88-1.41.05-2.48-1.41-3.38-2.71-1.84-2.66-3.25-7.51-1.36-10.79.94-1.63 2.62-2.66 4.44-2.69 1.39-.03 2.7.94 3.54.94.85 0 2.44-1.16 4.11-.99.7.03 2.67.28 3.94 2.14-.1.06-2.35 1.37-2.32 4.07zM14.36 4.57c.75-.91 1.25-2.17 1.11-3.43-1.08.04-2.4.72-3.18 1.63-.7.8-1.32 2.1-1.15 3.34 1.21.09 2.45-.62 3.22-1.54z" /></svg></div>
               <div className="laptop-lid-front">
                 <i className="laptop-camera" />
                 <motion.div className="laptop-display" style={{ opacity: staticScene ? 1 : screenOpacity }}>
@@ -93,3 +105,4 @@ export default function ProjectLaptopMockup({ project }) {
     </article>
   );
 }
+
