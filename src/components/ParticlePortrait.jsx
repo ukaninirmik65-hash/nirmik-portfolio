@@ -3,29 +3,54 @@ import { useReducedMotion } from "motion/react";
 import "../styles/particle-portrait.css";
 
 /**
- * Particle-collage portrait built from the real photograph.
+ * Particle-collage portrait built from the real photograph — tuned for clarity.
  *
- * The source image is downscaled into a cols x rows grid; every grid pixel
- * becomes one particle that keeps the photo's actual color, so at a normal
- * viewing distance the composition reads as the portrait and up close the
- * individual tiles are visible. Particles burst in from a scatter, assemble
- * into the face, then drift gently and react to the pointer before springing
- * back home. Accurate colors + grid geometry keep the facial identity intact.
+ * Identity and sharpness come first. The resting portrait is a high-density,
+ * color-accurate mosaic (up to ~200 columns) drawn as a nearest-neighbour
+ * upscale, so at normal distance it reads as the photo and up close you see
+ * crisp square particles — no blur, no haze, no overlap. Animation density is
+ * decoupled from rest density: the scatter -> assemble runs on a lighter
+ * particle set for smoothness, then crossfades ("focus-in") to the fine mosaic.
+ *
+ * At rest the image is a pristine still (the loop sleeps); subtle life comes
+ * only from a gentle pointer parallax, which never disturbs facial clarity.
  *
  * Desktop/tablet (fine pointer, motion OK) get the canvas; phones and
  * reduced-motion users get the plain optimized <img>, which carries the alt
  * text. The canvas is decorative (aria-hidden); the wrapper is the labelled
  * image for assistive tech.
  */
-function gridForDevice() {
-  if (typeof navigator === "undefined") return 80;
+function tiersForDevice() {
+  if (typeof navigator === "undefined") return { fine: 170, flow: 90 };
   const cores = navigator.hardwareConcurrency || 8;
-  const tablet = window.matchMedia("(max-width: 1099px)").matches;
-  if (tablet) return 52;
-  return cores <= 4 ? 62 : 80;
+  const mem = navigator.deviceMemory || 4;
+  const tablet = typeof window !== "undefined" && window.matchMedia("(max-width: 1099px)").matches;
+  if (tablet) return { fine: 130, flow: 74 };
+  if (cores <= 4 || mem <= 4) return { fine: 160, flow: 84 };
+  return { fine: 200, flow: 94 };
 }
 
-const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+
+// Mild contrast + saturation so the mosaic has crisp edges and proper depth
+// while skin tones stay natural. No shadow-lift, no colour cast.
+function applyTone(data) {
+  const contrast = 1.1;
+  const sat = 1.06;
+  for (let p = 0; p < data.length; p += 4) {
+    let r = (data[p] - 128) * contrast + 128;
+    let g = (data[p + 1] - 128) * contrast + 128;
+    let b = (data[p + 2] - 128) * contrast + 128;
+    const avg = (r + g + b) / 3;
+    r = avg + (r - avg) * sat;
+    g = avg + (g - avg) * sat;
+    b = avg + (b - avg) * sat;
+    data[p] = clamp255(r);
+    data[p + 1] = clamp255(g);
+    data[p + 2] = clamp255(b);
+  }
+}
 
 export default function ParticlePortrait({ src, fallbackSrc, alt, width, height }) {
   const reduce = useReducedMotion();
@@ -48,68 +73,88 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     let disposed = false;
     let frame = 0;
     let W = 0, H = 0;
-    let cols = 0;
-    let particles = [];
     let inView = true;
     let startTime = 0;
-    const pointer = { x: -9999, y: -9999, active: false };
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const ASSEMBLE_MS = 1500;
+    let hasAssembled = false;
+
+    let flow = [];            // lightweight particles used only for the assembly
+    let mosaic = null;        // offscreen fineCols x fineRows colour-accurate image
+    let fineCols = 0, fineRows = 0;
+    let flowCols = 0, flowRows = 0;
+
+    const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
+    const pointer = { active: false };
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const ASSEMBLE = 1150;    // per-particle flight duration
+    const STAGGER = 320;      // spread of start delays
+    const FADE = 300;         // crossfade from flow -> fine mosaic
+    const PAR = 7;            // max parallax shift (css px)
 
     const image = new Image();
     image.decoding = "async";
 
-    const buildParticles = () => {
-      cols = gridForDevice();
-      const rows = Math.max(1, Math.round((cols * image.naturalHeight) / image.naturalWidth));
-      const sample = document.createElement("canvas");
-      sample.width = cols;
-      sample.height = rows;
-      const sctx = sample.getContext("2d", { willReadFrequently: true });
+    const build = () => {
+      const iw = image.naturalWidth || width;
+      const ih = image.naturalHeight || height;
+      const tiers = tiersForDevice();
+      fineCols = tiers.fine;
+      fineRows = Math.max(1, Math.round((fineCols * ih) / iw));
+      flowCols = tiers.flow;
+      flowRows = Math.max(1, Math.round((flowCols * ih) / iw));
+
+      // Fine mosaic — high-quality downscale, toned, kept as an offscreen bitmap.
+      const fc = document.createElement("canvas");
+      fc.width = fineCols;
+      fc.height = fineRows;
+      const fctx = fc.getContext("2d", { willReadFrequently: true });
+      if (!fctx) return;
+      fctx.imageSmoothingEnabled = true;
+      fctx.imageSmoothingQuality = "high";
+      fctx.drawImage(image, 0, 0, fineCols, fineRows);
+      const fid = fctx.getImageData(0, 0, fineCols, fineRows);
+      applyTone(fid.data);
+      fctx.putImageData(fid, 0, 0);
+      mosaic = fc;
+
+      // Flow particles — coarser sampling of the same toned image.
+      const sc = document.createElement("canvas");
+      sc.width = flowCols;
+      sc.height = flowRows;
+      const sctx = sc.getContext("2d", { willReadFrequently: true });
       if (!sctx) return;
-      sctx.drawImage(image, 0, 0, cols, rows);
-      const data = sctx.getImageData(0, 0, cols, rows).data;
-      // Lift shadows so the dark suit and hair stay visible on the dark card,
-      // with a faint emerald bias in the shadows for the brand lighting. Tonal
-      // relationships are preserved, so the face stays recognizable.
-      const lift = (v) => 26 + v * 0.86;
+      sctx.imageSmoothingEnabled = true;
+      sctx.imageSmoothingQuality = "high";
+      sctx.drawImage(image, 0, 0, flowCols, flowRows);
+      const sid = sctx.getImageData(0, 0, flowCols, flowRows).data;
+      applyTone(sid);
       const next = [];
-      for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) {
-          const p = (j * cols + i) * 4;
-          const a = data[p + 3];
-          if (a < 24) continue; // skip fully transparent source pixels
-          const r = Math.round(lift(data[p]) * 0.95);
-          const g = Math.round(lift(data[p + 1]) + 6);
-          const b = Math.round(lift(data[p + 2]) * 0.9);
+      for (let j = 0; j < flowRows; j++) {
+        for (let i = 0; i < flowCols; i++) {
+          const p = (j * flowCols + i) * 4;
           next.push({
-            fx: (i + 0.5) / cols,
-            fy: (j + 0.5) / rows,
-            color: `rgb(${r},${Math.min(255, g)},${b})`,
-            z: Math.random() * 2 - 1,
-            seed: Math.random() * Math.PI * 2,
-            delay: Math.random() * 360,
-            // runtime position
-            cx: 0, cy: 0, sx: 0, sy: 0, ox: 0, oy: 0,
+            ix: i,
+            iy: j,
+            color: `rgb(${sid[p]},${sid[p + 1]},${sid[p + 2]})`,
+            delay: Math.random() * STAGGER,
+            sx: 0,
+            sy: 0,
           });
         }
       }
-      particles = next;
-      placeHomes(true);
+      flow = next;
+      placeScatter();
     };
 
-    const placeHomes = (resetScatter) => {
-      for (const d of particles) {
-        d.hx = d.fx * W;
-        d.hy = d.fy * H;
-        if (resetScatter) {
-          const angle = Math.random() * Math.PI * 2;
-          const radius = (0.35 + Math.random() * 0.8) * Math.max(W, H);
-          d.sx = W / 2 + Math.cos(angle) * radius;
-          d.sy = H / 2 + Math.sin(angle) * radius;
-          d.cx = d.sx;
-          d.cy = d.sy;
-        }
+    const placeScatter = () => {
+      const cx = W / 2;
+      const cy = H / 2;
+      const spread = Math.max(W, H);
+      for (const d of flow) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = (0.35 + Math.random() * 0.75) * spread;
+        d.sx = cx + Math.cos(angle) * radius;
+        d.sy = cy + Math.sin(angle) * radius;
       }
     };
 
@@ -122,75 +167,99 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       canvas.style.width = `${W}px`;
       canvas.style.height = `${H}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // Only (re)scatter before the animation has begun; afterwards just remap
-      // home positions so a resize never interrupts the assembled portrait.
-      if (particles.length) placeHomes(!startTime);
+      if (flow.length && !hasAssembled) placeScatter();
+      if (hasAssembled) renderRest(true); // keep the sharp frame after a resize
     };
 
-    const spacing = () => Math.max(1.4, W / (cols || gridForDevice()));
+    const drawFlowHome = (tileW, tileH) => {
+      const ex = tileW + 0.8;
+      const ey = tileH + 0.8;
+      for (const d of flow) {
+        ctx.fillStyle = d.color;
+        ctx.fillRect(d.ix * tileW, d.iy * tileH, ex, ey);
+      }
+    };
+
+    const renderRest = (sharpOnly) => {
+      ctx.clearRect(0, 0, W, H);
+      if (!sharpOnly) {
+        const tileW = W / flowCols;
+        const tileH = H / flowRows;
+        drawFlowHome(tileW, tileH);
+      }
+      ctx.imageSmoothingEnabled = false;
+      const m = 6;
+      ctx.drawImage(
+        mosaic,
+        0, 0, fineCols, fineRows,
+        -m + parallax.x, -m + parallax.y, W + 2 * m, H + 2 * m
+      );
+    };
 
     const draw = (time) => {
-      // The loop always reschedules; it only skips the render work when the
-      // portrait is off-screen or the tab is hidden, so it can never get stuck.
-      frame = requestAnimationFrame(draw);
-      if (disposed) return;
-      if (!inView || document.hidden || !W || !particles.length) {
-        startTime = 0; // restart the assembly timeline next time it is visible
+      if (disposed) { frame = 0; return; }
+      if (!inView || document.hidden || !W || !flow.length || !mosaic) {
+        if (!hasAssembled) startTime = 0; // let the assembly play from the start when visible
+        frame = 0;
         return;
       }
       if (!startTime) startTime = time;
       const elapsed = time - startTime;
-      const gap = spacing();
-      // Tiles overlap slightly so the mosaic fully covers the canvas: the dark
-      // suit/hair then read by contrast with neighbours instead of vanishing.
-      const size = gap * 1.16;
-      const half = size / 2;
-      const R = Math.min(W, H) * 0.26;
-      const parX = pointer.active ? pointer.x / W - 0.5 : 0;
-      const parY = pointer.active ? pointer.y / H - 0.5 : 0;
+      const assembleEnd = ASSEMBLE + STAGGER;
 
-      ctx.clearRect(0, 0, W, H);
+      // Ease parallax toward its target every frame.
+      parallax.tx = pointer.active ? parallax.tx : 0;
+      parallax.ty = pointer.active ? parallax.ty : 0;
+      parallax.x += (parallax.tx - parallax.x) * 0.1;
+      parallax.y += (parallax.ty - parallax.y) * 0.1;
 
-      for (const d of particles) {
-        // Single-phase assembly: lerp from the scatter point to the floating
-        // home, eased, with a small per-tile delay for a natural coalescing.
-        const e = easeOutCubic(Math.max(0, Math.min(1, (elapsed - d.delay) / ASSEMBLE_MS)));
-        const homeX = d.hx + Math.sin(elapsed * 0.0006 + d.seed) * (gap * 0.16) + parX * d.z * gap * 0.5;
-        const homeY = d.hy + Math.cos(elapsed * 0.0005 + d.seed) * (gap * 0.16) + parY * d.z * gap * 0.5;
-        const baseX = d.sx + (homeX - d.sx) * e;
-        const baseY = d.sy + (homeY - d.sy) * e;
-
-        // Pointer repulsion, eased in and out so tiles return home smoothly.
-        let pushX = 0, pushY = 0;
-        if (pointer.active && e > 0.6) {
-          const dx = baseX - pointer.x;
-          const dy = baseY - pointer.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < R && dist > 0.01) {
-            const force = (1 - dist / R) * gap * 2.4;
-            pushX = (dx / dist) * force;
-            pushY = (dy / dist) * force;
-          }
+      if (elapsed < assembleEnd) {
+        const tileW = W / flowCols;
+        const tileH = H / flowRows;
+        const ex = tileW + 0.8;
+        const ey = tileH + 0.8;
+        ctx.clearRect(0, 0, W, H);
+        for (const d of flow) {
+          const e = easeInOutCubic(Math.max(0, Math.min(1, (elapsed - d.delay) / ASSEMBLE)));
+          const hx = d.ix * tileW;
+          const hy = d.iy * tileH;
+          const x = d.sx + (hx - d.sx) * e;
+          const y = d.sy + (hy - d.sy) * e;
+          ctx.fillStyle = d.color;
+          ctx.fillRect(x, y, ex, ey);
         }
-        d.ox += (pushX - d.ox) * 0.16;
-        d.oy += (pushY - d.oy) * 0.16;
-        d.cx = baseX + d.ox;
-        d.cy = baseY + d.oy;
-
-        ctx.fillStyle = d.color;
-        ctx.fillRect(d.cx - half, d.cy - half, size, size);
+        frame = requestAnimationFrame(draw);
+        return;
       }
 
-      // Subtle emerald key-light + edge vignette for depth. Kept light so the
-      // photo's real colors stay intact and the face reads clearly.
-      ctx.globalCompositeOperation = "soft-light";
-      const glow = ctx.createRadialGradient(W * 0.44, H * 0.3, 0, W * 0.5, H * 0.52, Math.max(W, H) * 0.72);
-      glow.addColorStop(0, "rgba(180, 230, 150, 0.12)");
-      glow.addColorStop(0.62, "rgba(120, 200, 110, 0.04)");
-      glow.addColorStop(1, "rgba(8, 22, 8, 0.18)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "source-over";
+      hasAssembled = true;
+      const fadeT = Math.max(0, Math.min(1, (elapsed - assembleEnd) / FADE));
+      ctx.clearRect(0, 0, W, H);
+      if (fadeT < 1) {
+        const tileW = W / flowCols;
+        const tileH = H / flowRows;
+        drawFlowHome(tileW, tileH);
+        ctx.globalAlpha = fadeT;
+      }
+      ctx.imageSmoothingEnabled = false;
+      const m = 6;
+      ctx.drawImage(
+        mosaic,
+        0, 0, fineCols, fineRows,
+        -m + parallax.x, -m + parallax.y, W + 2 * m, H + 2 * m
+      );
+      ctx.globalAlpha = 1;
+
+      const settled =
+        !pointer.active && Math.abs(parallax.x) < 0.25 && Math.abs(parallax.y) < 0.25;
+      if (fadeT >= 1 && settled) {
+        parallax.x = 0;
+        parallax.y = 0;
+        renderRest(true); // final pristine frame, then sleep
+        frame = 0;
+        return;
+      }
+      frame = requestAnimationFrame(draw);
     };
 
     const ensureLoop = () => {
@@ -200,22 +269,32 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     const onMove = (event) => {
       if (event.pointerType === "touch") return;
       const box = canvas.getBoundingClientRect();
-      pointer.x = event.clientX - box.left;
-      pointer.y = event.clientY - box.top;
+      const rx = (event.clientX - box.left) / box.width - 0.5;
+      const ry = (event.clientY - box.top) / box.height - 0.5;
+      parallax.tx = -rx * PAR;
+      parallax.ty = -ry * PAR;
       pointer.active = true;
+      ensureLoop();
     };
-    const onLeave = () => { pointer.active = false; };
+    const onLeave = () => {
+      pointer.active = false;
+      ensureLoop();
+    };
 
     const resizeObserver = new ResizeObserver(resize);
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-    }, { threshold: 0.05 });
+    const intersectionObserver = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        if (inView) ensureLoop();
+      },
+      { threshold: 0.05 }
+    );
     const onVisibility = () => { if (!document.hidden) ensureLoop(); };
 
     image.onload = () => {
       if (disposed) return;
       resize();
-      buildParticles();
+      build();
       resizeObserver.observe(wrap);
       intersectionObserver.observe(wrap);
       wrap.addEventListener("pointermove", onMove, { passive: true });
@@ -240,7 +319,7 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       wrap.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [animated, reduce, src]);
+  }, [animated, reduce, src, width, height]);
 
   if (!animated || reduce) {
     return (
