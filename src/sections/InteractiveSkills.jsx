@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, useMotionValue, useReducedMotion } from "motion/react";
 import { skills } from "../data/portfolio.js";
-import { Icon, SectionTitle } from "../components/UI.jsx";
+import { SectionTitle } from "../components/UI.jsx";
 import { CAROUSEL_DURATION, CAROUSEL_INTERVAL, carouselEase, carouselPose, relativePosition } from "../utils/carousel.js";
 import "../styles/tech-stack.css";
 
@@ -109,7 +109,6 @@ export default function InteractiveSkills() {
       end() { interacting = false; slide(Math.round(phase.get())); },
       select(index, focus = false) { slide(phase.get() + relativePosition(index, phase.get(), count), false, focus); },
       step(amount) { slide(Math.round(phase.get()) + amount, false, true); },
-      advance(amount) { slide(Math.round(phase.get()) + amount); },
     };
     const unsubscribe = phase.on("change", draw);
     resize(); observer.observe(host); resizeObserver.observe(host);
@@ -169,13 +168,6 @@ export default function InteractiveSkills() {
           <span className={skill.category === "Beginner" ? "carousel-learning" : "carousel-category"}>{skill.category === "Beginner" ? "Currently learning" : skill.category}</span>
         </button>)}
         <span className="sr-only" role="status">{stopped ? "Automatic carousel motion stopped." : ""}</span>
-      </div>
-      <div className="skills-nav">
-        <button type="button" className="skills-nav-btn prev" aria-label="Previous skill" onClick={() => engine.current?.advance(-1)}><Icon name="right" size={18} /></button>
-        <div className="skills-dots" role="group" aria-label="Jump to a skill">
-          {skills.map((skill, index) => <button key={skill.icon} type="button" className={`skills-dot${selected === index ? " is-active" : ""}`} aria-label={skill.name} aria-current={selected === index} onClick={() => engine.current?.select(index)} />)}
-        </div>
-        <button type="button" className="skills-nav-btn next" aria-label="Next skill" onClick={() => engine.current?.advance(1)}><Icon name="right" size={18} /></button>
       </div>
       <p className="carousel-detail"><span className="carousel-detail-name">{skills[selected].name}</span>{details[skills[selected].icon]}</p>
     </div>
