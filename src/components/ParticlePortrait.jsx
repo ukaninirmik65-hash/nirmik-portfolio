@@ -5,39 +5,52 @@ import "../styles/particle-portrait.css";
 /**
  * Particle-collage portrait built from the real photograph — tuned for clarity.
  *
- * Identity and sharpness come first. The resting portrait is a high-density,
- * color-accurate mosaic (up to ~200 columns) drawn as a nearest-neighbour
- * upscale, so at normal distance it reads as the photo and up close you see
- * crisp square particles — no blur, no haze, no overlap. Animation density is
- * decoupled from rest density: the scatter -> assemble runs on a lighter
- * particle set for smoothness, then crossfades ("focus-in") to the fine mosaic.
+ * Why the earlier version looked soft: the resting image was sampled at a fixed
+ * low column count and then upscaled 2-4x to fill the canvas. The fix here is to
+ * sample the RESTING mosaic at the canvas's real device-pixel resolution, so the
+ * assembled portrait is as sharp as the source photo allows (no upscaling gap).
+ * The resting image is a single drawImage, so high resolution costs almost
+ * nothing; only the ANIMATED particles are capped for performance.
  *
- * At rest the image is a pristine still (the loop sleeps); subtle life comes
- * only from a gentle pointer parallax, which never disturbs facial clarity.
+ * - Rest: a device-resolution, colour-accurate bitmap of the photo. Crystal
+ *   clear, true skin tones, proper contrast. Rebuilt on resize.
+ * - Assembly: a dense-but-capped set of flow particles scatters in and
+ *   assembles, then crossfades ("focus-in") to the sharp rest image.
+ * - At rest the image is a pristine still (the loop sleeps); subtle life comes
+ *   only from gentle pointer parallax, which never disturbs facial clarity.
  *
  * Desktop/tablet (fine pointer, motion OK) get the canvas; phones and
- * reduced-motion users get the plain optimized <img>, which carries the alt
- * text. The canvas is decorative (aria-hidden); the wrapper is the labelled
- * image for assistive tech.
+ * reduced-motion users get the plain optimized <img>.
  */
-function tiersForDevice() {
-  if (typeof navigator === "undefined") return { fine: 170, flow: 90 };
+function flowColsForDevice() {
+  if (typeof navigator === "undefined") return 92;
   const cores = navigator.hardwareConcurrency || 8;
   const mem = navigator.deviceMemory || 4;
   const tablet = typeof window !== "undefined" && window.matchMedia("(max-width: 1099px)").matches;
-  if (tablet) return { fine: 130, flow: 74 };
-  if (cores <= 4 || mem <= 4) return { fine: 160, flow: 84 };
-  return { fine: 200, flow: 94 };
+  if (tablet) return 76;
+  if (cores <= 4 || mem <= 4) return 86;
+  return 96;
+}
+// Upper bound on the resting mosaic resolution (columns). High enough to look
+// photographic; capped so the one-time tone pass stays cheap on weak devices.
+function fineCapForDevice() {
+  if (typeof navigator === "undefined") return 720;
+  const cores = navigator.hardwareConcurrency || 8;
+  const mem = navigator.deviceMemory || 4;
+  const tablet = typeof window !== "undefined" && window.matchMedia("(max-width: 1099px)").matches;
+  if (tablet) return 560;
+  if (cores <= 4 || mem <= 4) return 620;
+  return 760;
 }
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
-// Mild contrast + saturation so the mosaic has crisp edges and proper depth
-// while skin tones stay natural. No shadow-lift, no colour cast.
+// Gentle contrast + saturation: a touch of pop and crisp edges while keeping
+// natural skin tones. No shadow-lift, no colour cast.
 function applyTone(data) {
-  const contrast = 1.1;
-  const sat = 1.06;
+  const contrast = 1.06;
+  const sat = 1.04;
   for (let p = 0; p < data.length; p += 4) {
     let r = (data[p] - 128) * contrast + 128;
     let g = (data[p + 1] - 128) * contrast + 128;
@@ -78,9 +91,10 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     let hasAssembled = false;
 
     let flow = [];            // lightweight particles used only for the assembly
-    let mosaic = null;        // offscreen fineCols x fineRows colour-accurate image
+    let mosaic = null;        // offscreen device-resolution image of the photo
     let fineCols = 0, fineRows = 0;
     let flowCols = 0, flowRows = 0;
+    let mosaicW = 0;          // canvas backing width the mosaic was built for
 
     const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
     const pointer = { active: false };
@@ -88,22 +102,20 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
 
     const ASSEMBLE = 1150;    // per-particle flight duration
     const STAGGER = 320;      // spread of start delays
-    const FADE = 300;         // crossfade from flow -> fine mosaic
+    const FADE = 320;         // crossfade from flow -> sharp mosaic
     const PAR = 7;            // max parallax shift (css px)
 
     const image = new Image();
     image.decoding = "async";
 
-    const build = () => {
+    // High-resolution resting bitmap, sampled to the canvas's device pixels so
+    // there is no upscaling blur. Rebuilt whenever the canvas size changes.
+    const buildMosaic = () => {
       const iw = image.naturalWidth || width;
       const ih = image.naturalHeight || height;
-      const tiers = tiersForDevice();
-      fineCols = tiers.fine;
+      const cap = fineCapForDevice();
+      fineCols = Math.max(360, Math.min(cap, Math.round(canvas.width || W * dpr)));
       fineRows = Math.max(1, Math.round((fineCols * ih) / iw));
-      flowCols = tiers.flow;
-      flowRows = Math.max(1, Math.round((flowCols * ih) / iw));
-
-      // Fine mosaic — high-quality downscale, toned, kept as an offscreen bitmap.
       const fc = document.createElement("canvas");
       fc.width = fineCols;
       fc.height = fineRows;
@@ -116,8 +128,14 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       applyTone(fid.data);
       fctx.putImageData(fid, 0, 0);
       mosaic = fc;
+      mosaicW = canvas.width;
+    };
 
-      // Flow particles — coarser sampling of the same toned image.
+    const buildFlow = () => {
+      const iw = image.naturalWidth || width;
+      const ih = image.naturalHeight || height;
+      flowCols = flowColsForDevice();
+      flowRows = Math.max(1, Math.round((flowCols * ih) / iw));
       const sc = document.createElement("canvas");
       sc.width = flowCols;
       sc.height = flowRows;
@@ -167,11 +185,27 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       canvas.style.width = `${W}px`;
       canvas.style.height = `${H}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Re-sample the resting bitmap when the canvas resolution changes, so it
+      // always matches the device pixels and never has to upscale (= stays sharp).
+      if (image.complete && image.naturalWidth && canvas.width !== mosaicW) buildMosaic();
       if (flow.length && !hasAssembled) placeScatter();
-      if (hasAssembled) renderRest(true); // keep the sharp frame after a resize
+      if (hasAssembled) renderRest();
     };
 
-    const drawFlowHome = (tileW, tileH) => {
+    const blitMosaic = () => {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      const m = 6; // overscan so parallax never reveals an edge
+      ctx.drawImage(
+        mosaic,
+        0, 0, fineCols, fineRows,
+        -m + parallax.x, -m + parallax.y, W + 2 * m, H + 2 * m
+      );
+    };
+
+    const drawFlowHome = () => {
+      const tileW = W / flowCols;
+      const tileH = H / flowRows;
       const ex = tileW + 0.8;
       const ey = tileH + 0.8;
       for (const d of flow) {
@@ -180,26 +214,16 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       }
     };
 
-    const renderRest = (sharpOnly) => {
+    const renderRest = () => {
+      if (!mosaic) return;
       ctx.clearRect(0, 0, W, H);
-      if (!sharpOnly) {
-        const tileW = W / flowCols;
-        const tileH = H / flowRows;
-        drawFlowHome(tileW, tileH);
-      }
-      ctx.imageSmoothingEnabled = false;
-      const m = 6;
-      ctx.drawImage(
-        mosaic,
-        0, 0, fineCols, fineRows,
-        -m + parallax.x, -m + parallax.y, W + 2 * m, H + 2 * m
-      );
+      blitMosaic();
     };
 
     const draw = (time) => {
       if (disposed) { frame = 0; return; }
       if (!inView || document.hidden || !W || !flow.length || !mosaic) {
-        if (!hasAssembled) startTime = 0; // let the assembly play from the start when visible
+        if (!hasAssembled) startTime = 0;
         frame = 0;
         return;
       }
@@ -207,7 +231,6 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       const elapsed = time - startTime;
       const assembleEnd = ASSEMBLE + STAGGER;
 
-      // Ease parallax toward its target every frame.
       parallax.tx = pointer.active ? parallax.tx : 0;
       parallax.ty = pointer.active ? parallax.ty : 0;
       parallax.x += (parallax.tx - parallax.x) * 0.1;
@@ -236,18 +259,10 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       const fadeT = Math.max(0, Math.min(1, (elapsed - assembleEnd) / FADE));
       ctx.clearRect(0, 0, W, H);
       if (fadeT < 1) {
-        const tileW = W / flowCols;
-        const tileH = H / flowRows;
-        drawFlowHome(tileW, tileH);
+        drawFlowHome();
         ctx.globalAlpha = fadeT;
       }
-      ctx.imageSmoothingEnabled = false;
-      const m = 6;
-      ctx.drawImage(
-        mosaic,
-        0, 0, fineCols, fineRows,
-        -m + parallax.x, -m + parallax.y, W + 2 * m, H + 2 * m
-      );
+      blitMosaic();
       ctx.globalAlpha = 1;
 
       const settled =
@@ -255,7 +270,7 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       if (fadeT >= 1 && settled) {
         parallax.x = 0;
         parallax.y = 0;
-        renderRest(true); // final pristine frame, then sleep
+        renderRest();
         frame = 0;
         return;
       }
@@ -294,7 +309,8 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     image.onload = () => {
       if (disposed) return;
       resize();
-      build();
+      buildMosaic();
+      buildFlow();
       resizeObserver.observe(wrap);
       intersectionObserver.observe(wrap);
       wrap.addEventListener("pointermove", onMove, { passive: true });
