@@ -170,7 +170,7 @@ export default function Projects() {
           }
           description="Dashboards, storefronts, and a little play. A selection of my frontend work."
         />
-        <ProjectLaptopMockup project={projects.find((project) => project.id === "anita")} />
+        <ProjectLaptopMockup projects={projects.filter((project) => project.image)} />
         <div className="project-toolbar">
           <div
             className="project-filters"

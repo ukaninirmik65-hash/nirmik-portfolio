@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, useMotionValue, useReducedMotion } from "motion/react";
 import { skills } from "../data/portfolio.js";
-import { SectionTitle } from "../components/UI.jsx";
+import { Icon, SectionTitle } from "../components/UI.jsx";
 import { CAROUSEL_DURATION, CAROUSEL_INTERVAL, carouselEase, carouselPose, relativePosition } from "../utils/carousel.js";
 import "../styles/tech-stack.css";
 
@@ -53,8 +53,13 @@ export default function InteractiveSkills() {
     };
     const resize = () => {
       const desktop = window.matchMedia("(min-width: 1100px)").matches;
-      size = desktop ? 220 / 126 : 1;
-      spacing = desktop ? Math.min(280, host.clientWidth / 4.4) : Math.min(164, Math.max(128, host.clientWidth / 5.4));
+      const tablet = !desktop && window.matchMedia("(min-width: 768px)").matches;
+      size = desktop ? 220 / 126 : tablet ? 176 / 126 : 1;
+      spacing = desktop
+        ? Math.min(280, host.clientWidth / 4.4)
+        : tablet
+          ? Math.min(224, host.clientWidth / 4.8)
+          : Math.min(164, Math.max(128, host.clientWidth / 5.4));
       draw();
     };
     const clear = () => { clearTimeout(timer); animation?.stop(); };
@@ -104,6 +109,7 @@ export default function InteractiveSkills() {
       end() { interacting = false; slide(Math.round(phase.get())); },
       select(index, focus = false) { slide(phase.get() + relativePosition(index, phase.get(), count), false, focus); },
       step(amount) { slide(Math.round(phase.get()) + amount, false, true); },
+      advance(amount) { slide(Math.round(phase.get()) + amount); },
     };
     const unsubscribe = phase.on("change", draw);
     resize(); observer.observe(host); resizeObserver.observe(host);
@@ -158,13 +164,20 @@ export default function InteractiveSkills() {
         onClickCapture={(event) => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
         <p id="carousel-instructions" className="sr-only">Drag, swipe, or use horizontal trackpad gestures. Arrow keys explore skills. Focus pauses automatic motion; Space stops or restarts it.</p>
         {skills.map((skill, index) => <button key={skill.icon} ref={(node) => { cards.current[index] = node; }} type="button" className="carousel-card" tabIndex={index === initial ? 0 : -1} aria-label={skill.name} aria-pressed={selected === index} onClick={() => engine.current?.select(index)}>
-          <img src={`/technologies/${skill.icon}.svg`} alt="" width="58" height="58" draggable="false" />
+          <span className="carousel-card-icon"><img src={`/technologies/${skill.icon}.svg`} alt="" width="58" height="58" draggable="false" /></span>
           <span className="carousel-card-name">{skill.name}</span>
           <span className={skill.category === "Beginner" ? "carousel-learning" : "carousel-category"}>{skill.category === "Beginner" ? "Currently learning" : skill.category}</span>
         </button>)}
         <span className="sr-only" role="status">{stopped ? "Automatic carousel motion stopped." : ""}</span>
       </div>
-      <p className="carousel-detail">{details[skills[selected].icon]}</p>
+      <div className="skills-nav">
+        <button type="button" className="skills-nav-btn prev" aria-label="Previous skill" onClick={() => engine.current?.advance(-1)}><Icon name="right" size={18} /></button>
+        <div className="skills-dots" role="group" aria-label="Jump to a skill">
+          {skills.map((skill, index) => <button key={skill.icon} type="button" className={`skills-dot${selected === index ? " is-active" : ""}`} aria-label={skill.name} aria-current={selected === index} onClick={() => engine.current?.select(index)} />)}
+        </div>
+        <button type="button" className="skills-nav-btn next" aria-label="Next skill" onClick={() => engine.current?.advance(1)}><Icon name="right" size={18} /></button>
+      </div>
+      <p className="carousel-detail"><span className="carousel-detail-name">{skills[selected].name}</span>{details[skills[selected].icon]}</p>
     </div>
   </section>;
 }
