@@ -102,7 +102,50 @@ export function RevealText({ children, ...props }) {
   const reduce = useReducedMotion();
   return <motion.p {...props} variants={{ hidden: { opacity: reduce ? 1 : 0, y: reduce ? 0 : 20 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: reduce ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.p>;
 }
-export function SectionTitle({ number, label, title, description }) {
+export function KineticHeading({ lines, id }) {
+  const reduce = useReducedMotion();
+  return (
+    <h2 id={id} className="kinetic-heading">
+      {lines.map((line, index) => (
+        <span className="kinetic-line" key={index}>
+          <motion.span
+            initial={reduce ? false : { y: "110%" }}
+            whileInView={{ y: 0 }}
+            viewport={{ once: true, amount: 0.5 }}
+            transition={{
+              duration: reduce ? 0 : 0.7,
+              delay: reduce ? 0 : index * 0.085,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
+            {line}
+          </motion.span>
+        </span>
+      ))}
+    </h2>
+  );
+}
+export function SectionTitle({ number, label, title, description, lines }) {
+  if (lines) {
+    return (
+      <div className="section-title">
+        <Reveal>
+          <p className="eyebrow">
+            <span>{number} /</span>
+            {label}
+          </p>
+        </Reveal>
+        <div className="section-title-row">
+          <KineticHeading lines={lines} />
+          {description && (
+            <Reveal delay={0.1}>
+              <p>{description}</p>
+            </Reveal>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <Reveal className="section-title">
       <p className="eyebrow">

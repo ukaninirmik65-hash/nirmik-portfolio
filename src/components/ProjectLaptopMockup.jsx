@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { Icon } from "./UI.jsx";
 import { laptopPose } from "../utils/scrollProgress.js";
 import "../styles/cinematic.css";
@@ -12,13 +12,20 @@ const keyRows = [
   ["fn", "ctrl", "alt", "cmd", "space", "cmd", "alt", "←", "↑", "→"],
 ];
 
-export default function ProjectLaptopMockup({ project }) {
+export default function ProjectLaptopMockup({ projects = [] }) {
   const sectionRef = useRef(null);
   const trackRef = useRef(null);
   const reduce = useReducedMotion();
   const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 1000px)").matches);
   const [shortViewport, setShortViewport] = useState(() => window.matchMedia("(max-height: 600px)").matches);
   const [imageFailed, setImageFailed] = useState(false);
+  const [index, setIndex] = useState(0);
+  const project = projects[index];
+  const multiple = projects.length > 1;
+  // Reset the image-error state whenever the featured project changes, so a
+  // fallback shown for one project never sticks for the next.
+  useEffect(() => { setImageFailed(false); }, [index]);
+  const go = (direction) => setIndex((current) => (current + direction + projects.length) % projects.length);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 1000px)");
     const heightQuery = window.matchMedia("(max-height: 600px)");
@@ -52,22 +59,54 @@ export default function ProjectLaptopMockup({ project }) {
   const screenOpacity = useTransform(smoothProgress, (value) => laptopPose(value).screenOpacity);
   const glowOpacity = useTransform(smoothProgress, (value) => laptopPose(value).glowOpacity);
 
+  if (!project) return null;
+  const fade = staticScene ? {} : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } };
+
   return (
     <article
       ref={sectionRef}
       className={`project-cinema${staticScene ? " is-static" : ""}`}
       aria-labelledby="featured-project-title"
+      aria-roledescription={multiple ? "carousel" : undefined}
     >
       <div className="project-cinema-sticky">
         <div className="project-cinema-copy">
-          <p className="cinema-eyebrow"><span /> FEATURED PROJECT / 01</p>
+          <p className="cinema-eyebrow"><span /> FEATURED PROJECT / {String(index + 1).padStart(2, "0")}</p>
           <h3 id="featured-project-title">An interface.<br /><em>An experience.</em></h3>
-          <p className="cinema-project-name">{project.name}</p>
-          <p className="cinema-description">{project.description}</p>
-          <div className="tags">{project.technologies.map((tech) => <span key={tech}>{tech}</span>)}</div>
-          <a className="cinema-live-link" href={project.live} target="_blank" rel="noopener noreferrer" aria-label={`${project.name} live preview (new tab)`}>
-            Explore live project <Icon name="arrow" size={18} />
-          </a>
+          <div className="cinema-project-detail" aria-live="polite">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div key={project.id} {...fade}>
+                <p className="cinema-project-name">{project.name}</p>
+                <p className="cinema-description">{project.description}</p>
+                <div className="tags">{project.technologies.map((tech) => <span key={tech}>{tech}</span>)}</div>
+                <a className="cinema-live-link" href={project.live} target="_blank" rel="noopener noreferrer" aria-label={`${project.name} live preview (new tab)`}>
+                  Explore live project <Icon name="arrow" size={18} />
+                </a>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          {multiple && (
+            <div className="cinema-controls" role="group" aria-label="Featured projects">
+              <button type="button" className="cinema-nav cinema-nav-prev" onClick={() => go(-1)} aria-label="Previous project">
+                <Icon name="right" size={16} />
+              </button>
+              <div className="cinema-dots">
+                {projects.map((item, dot) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={`cinema-dot${dot === index ? " is-active" : ""}`}
+                    aria-label={`Show ${item.name}`}
+                    aria-current={dot === index}
+                    onClick={() => setIndex(dot)}
+                  />
+                ))}
+              </div>
+              <button type="button" className="cinema-nav cinema-nav-next" onClick={() => go(1)} aria-label="Next project">
+                <Icon name="right" size={16} />
+              </button>
+            </div>
+          )}
           <p className="cinema-scroll-hint" aria-hidden="true"><span /> SCROLL TO OPEN</p>
         </div>
         <div ref={trackRef} className="laptop-scroll-track">
@@ -91,7 +130,23 @@ export default function ProjectLaptopMockup({ project }) {
               <div className="laptop-lid-front">
                 <i className="laptop-camera" />
                 <motion.div className="laptop-display" style={{ opacity: staticScene ? 1 : screenOpacity }}>
-                  {imageFailed ? <div className="laptop-image-fallback">{project.name}<span>View the live project below</span></div> : <img src={project.image} width="1280" height="720" loading="lazy" decoding="async" alt="" onError={() => setImageFailed(true)} />}
+                  {imageFailed ? (
+                    <div className="laptop-image-fallback">{project.name}<span>View the live project below</span></div>
+                  ) : (
+                    <motion.img
+                      key={project.id}
+                      src={project.image}
+                      width="1280"
+                      height="720"
+                      loading="lazy"
+                      decoding="async"
+                      alt=""
+                      onError={() => setImageFailed(true)}
+                      initial={staticScene ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.4 }}
+                    />
+                  )}
                 </motion.div>
                 <div className="laptop-screen-reflection" />
                 <span className="laptop-bezel-label">DESIGNED TO COME ALIVE</span>
@@ -105,4 +160,3 @@ export default function ProjectLaptopMockup({ project }) {
     </article>
   );
 }
-

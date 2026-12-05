@@ -50,9 +50,33 @@ function Role() {
 
 export function Hero({ ready = true }) {
   const reduce = useReducedMotion();
+  const heroRef = useRef(null);
+  useEffect(() => {
+    if (reduce) return;
+    const el = heroRef.current;
+    if (!el || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let frame = 0, mx = 50, my = 38;
+    const apply = () => {
+      frame = 0;
+      el.style.setProperty("--mx", `${mx}%`);
+      el.style.setProperty("--my", `${my}%`);
+    };
+    const move = (event) => {
+      const rect = el.getBoundingClientRect();
+      mx = ((event.clientX - rect.left) / rect.width) * 100;
+      my = ((event.clientY - rect.top) / rect.height) * 100;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    el.addEventListener("pointermove", move, { passive: true });
+    return () => {
+      el.removeEventListener("pointermove", move);
+      cancelAnimationFrame(frame);
+    };
+  }, [reduce]);
   return (
-    <motion.section id="home" className="hero wrap" aria-labelledby="hero-title" initial={false} animate={{ opacity: ready ? 1 : 0, y: ready || reduce ? 0 : 16 }} transition={{ duration: reduce ? 0 : 1, ease: [.22, .8, .22, 1] }}>
+    <motion.section ref={heroRef} id="home" className="hero wrap" aria-labelledby="hero-title" initial={false} animate={{ opacity: ready ? 1 : 0, y: ready || reduce ? 0 : 16 }} transition={{ duration: reduce ? 0 : 1, ease: [.22, .8, .22, 1] }}>
       <ParticleBackground />
+      <div className="hero-glow" aria-hidden="true" />
       <div className="hero-grid">
         <Reveal className="hero-copy">
           <p className="status-pill">
@@ -127,22 +151,48 @@ export function Hero({ ready = true }) {
 }
 
 export function About() {
+  const reduce = useReducedMotion();
+  const monoRef = useRef(null);
+  useEffect(() => {
+    if (reduce) return;
+    const el = monoRef.current;
+    if (!el || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let frame = 0, rx = 0, ry = 0;
+    const apply = () => {
+      frame = 0;
+      el.style.setProperty("--rx", `${rx}deg`);
+      el.style.setProperty("--ry", `${ry}deg`);
+    };
+    const move = (event) => {
+      const rect = el.getBoundingClientRect();
+      ry = ((event.clientX - rect.left) / rect.width - 0.5) * 16;
+      rx = -((event.clientY - rect.top) / rect.height - 0.5) * 16;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const reset = () => {
+      rx = 0;
+      ry = 0;
+      el.style.setProperty("--rx", "0deg");
+      el.style.setProperty("--ry", "0deg");
+    };
+    el.addEventListener("pointermove", move, { passive: true });
+    el.addEventListener("pointerleave", reset, { passive: true });
+    return () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", reset);
+      cancelAnimationFrame(frame);
+    };
+  }, [reduce]);
   return (
     <section id="about" className="section wrap">
       <SectionTitle
         number="01"
         label="A LITTLE ABOUT ME"
-        title={
-          <>
-            Good interfaces start
-            <br />
-            with <em>thoughtful details.</em>
-          </>
-        }
+        lines={["Good interfaces start", <>with <em>thoughtful details.</em></>]}
       />
       <div className="about-grid">
         <Reveal className="about-aside">
-          <div className="monogram" aria-hidden="true">
+          <div className="monogram" ref={monoRef} aria-hidden="true">
             <BrandLogo iconOnly />
           </div>
           <p>
