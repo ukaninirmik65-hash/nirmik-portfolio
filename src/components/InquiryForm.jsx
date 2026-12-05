@@ -15,6 +15,7 @@ import {
 } from "../utils/inquiry.js";
 import { Icon } from "./UI.jsx";
 import { submitToWeb3Forms } from "../utils/web3forms.js";
+import { trackConversion } from "./GoogleAnalytics.jsx";
 import { getWeb3FormsAccessKey, hasWeb3FormsAccessKey } from "../config/web3forms.js";
 
 function Field({ name, label, required, error, children }) {
@@ -117,6 +118,7 @@ export default function InquiryForm({
         botcheck: !!form.current.elements.namedItem("botcheck")?.checked,
       });
       if (result?.success !== true) throw new Error('The submission was not confirmed. Please try again.');
+      trackConversion();
       setValues({ ...emptyInquiry });
       onServiceChange("");
       form.current.reset();

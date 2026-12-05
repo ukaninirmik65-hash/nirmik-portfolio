@@ -114,7 +114,7 @@ export default function Contact({ service, onServiceChange, request = 0 }) {
               </p>
             </div>
           </Reveal>
-          <Reveal className="contact-invite">
+          <Reveal className="contact-invite" delay={0.1}>
             <span className="contact-invite-icon">
               <Icon name="message" size={30} />
             </span>

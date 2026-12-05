@@ -83,19 +83,24 @@ export function Icon({ name, size = 20, ...props }) {
   const Component = icons[name] || Code2;
   return <Component aria-hidden="true" size={size} {...props} />;
 }
-export function Reveal({ children, className = "", delay = 0, distance = 20 }) {
+export function Reveal({ children, className = "", delay = 0, distance = 28, scale = 1, stagger = false }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y: distance }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reduce ? false : "hidden"}
+      variants={{ hidden: { opacity: 0, y: distance, scale }, visible: { opacity: 1, y: 0, scale: 1, transition: { staggerChildren: reduce || !stagger ? 0 : 0.1 } } }}
+      whileInView="visible"
       viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: reduce ? 0 : 0.55, delay: reduce ? 0 : delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: reduce ? 0 : 0.7, delay: reduce ? 0 : delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
   );
+}
+export function RevealText({ children, ...props }) {
+  const reduce = useReducedMotion();
+  return <motion.p {...props} variants={{ hidden: { opacity: reduce ? 1 : 0, y: reduce ? 0 : 20 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: reduce ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.p>;
 }
 export function SectionTitle({ number, label, title, description }) {
   return (

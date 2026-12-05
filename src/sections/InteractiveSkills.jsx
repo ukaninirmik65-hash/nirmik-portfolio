@@ -1,240 +1,170 @@
-import { useRef, useState } from "react";
-import { motion, useInView, useReducedMotion } from "motion/react";
-import { DiCss3 } from "react-icons/di";
-import {
-  SiHtml5,
-  SiJavascript,
-  SiReact,
-  SiTailwindcss,
-  SiBootstrap,
-  SiGit,
-  SiGithub,
-  SiTypescript,
-  SiNextdotjs,
-} from "react-icons/si";
-import { Icon, Reveal, SectionTitle } from "../components/UI.jsx";
+import { useEffect, useRef, useState } from "react";
+import { animate, useMotionValue, useReducedMotion } from "motion/react";
+import { skills } from "../data/portfolio.js";
+import { SectionTitle } from "../components/UI.jsx";
+import { CAROUSEL_DURATION, CAROUSEL_INTERVAL, carouselEase, carouselPose, relativePosition } from "../utils/carousel.js";
 import "../styles/tech-stack.css";
 
-const groups = [
-  {
-    id: "core",
-    name: "Core Frontend",
-    note: "The foundation of my frontend work.",
-    items: [
-      {
-        name: "HTML5",
-        logo: SiHtml5,
-        detail: "Page structure and semantic markup.",
-      },
-      {
-        name: "CSS3",
-        logo: DiCss3,
-        detail: "Responsive layouts and detailed visual styling.",
-      },
-      {
-        name: "JavaScript",
-        logo: SiJavascript,
-        detail: "Browser logic and interactive experiences.",
-      },
-      {
-        name: "React.js",
-        logo: SiReact,
-        detail: "Reusable components and responsive user interfaces.",
-        float: true,
-      },
-    ],
-  },
-  {
-    id: "ui",
-    name: "UI Frameworks",
-    note: "Consistent styling, considered interfaces.",
-    items: [
-      {
-        name: "Tailwind CSS",
-        logo: SiTailwindcss,
-        detail: "Utility-first styling for responsive interfaces.",
-      },
-      {
-        name: "Bootstrap",
-        logo: SiBootstrap,
-        detail: "Responsive grids and interface components.",
-      },
-    ],
-  },
-  {
-    id: "tools",
-    name: "Tools & Development",
-    note: "From version control to connected interfaces.",
-    items: [
-      {
-        name: "Git",
-        logo: SiGit,
-        detail: "Version control for tracking and managing code changes.",
-      },
-      {
-        name: "GitHub",
-        logo: SiGithub,
-        detail: "Repository hosting and collaborative development workflows.",
-      },
-      {
-        name: "REST API Integration",
-        detail: "Connecting frontend interfaces to REST API data and services.",
-      },
-    ],
-  },
-  {
-    id: "learning",
-    name: "Currently Learning",
-    note: "Beginner knowledge. Always building on it.",
-    items: [
-      {
-        name: "TypeScript",
-        logo: SiTypescript,
-        detail: "Learning typed JavaScript fundamentals.",
-        learning: true,
-      },
-      {
-        name: "Next.js",
-        logo: SiNextdotjs,
-        detail: "Learning the fundamentals of this React framework.",
-        learning: true,
-      },
-    ],
-  },
-];
-const technologies = groups.flatMap((group) => group.items);
+const details = {
+  html: "Page structure and semantic markup.",
+  css: "Responsive layouts and detailed visual styling.",
+  javascript: "Browser logic and interactive experiences.",
+  react: "Reusable components and responsive user interfaces.",
+  tailwind: "Utility-first styling for responsive interfaces.",
+  bootstrap: "Responsive grids and interface components.",
+  git: "Version control for tracking and managing code changes.",
+  githubBrand: "Repository hosting and collaborative development workflows.",
+  api: "Connecting frontend interfaces to REST API data and services.",
+  typescript: "Learning typed JavaScript fundamentals.",
+  next: "Learning the fundamentals of this React framework.",
+};
+const initial = skills.findIndex((skill) => skill.icon === "react");
 
 export default function InteractiveSkills() {
-  const section = useRef(null);
-  const inView = useInView(section, { amount: 0.1 });
+  const stage = useRef(null);
+  const cards = useRef([]);
+  const engine = useRef(null);
+  const gesture = useRef(null);
+  const suppressClick = useRef(false);
+  const phase = useMotionValue(initial);
   const reduce = useReducedMotion();
-  const [active, setActive] = useState("React.js");
-  const selected = technologies.find((item) => item.name === active);
-  return (
-    <section
-      ref={section}
-      id="skills"
-      className="section section-tinted tech-stack"
-      aria-labelledby="tech-stack-title"
-      data-in-view={inView}
-    >
-      <div className="wrap">
-        <SectionTitle
-          number="02"
-          label="INTERACTIVE TECH STACK"
-          title={
-            <>
-              <span id="tech-stack-title">The tools behind</span>
-              <br />
-              <em>the experience.</em>
-            </>
+  const [selected, setSelected] = useState(initial);
+  const [stopped, setStopped] = useState(false);
+
+  useEffect(() => {
+    const host = stage.current;
+    let spacing = 164, size = 1, timer, wheelTimer, animation, disposed = false;
+    let inView = false, interacting = false, hovered = host.matches(":hover") && matchMedia("(pointer: fine)").matches, focused = host.contains(document.activeElement);
+    const count = skills.length;
+    const indexAt = () => ((Math.round(phase.get()) % count) + count) % count;
+    const draw = () => {
+      cards.current.forEach((card, index) => {
+        const relative = relativePosition(index, phase.get(), count);
+        const pose = carouselPose(relative, spacing, size);
+        card.style.transform = `translate3d(${pose.x}px, ${pose.y}px, ${pose.z}px) rotateY(${pose.rotateY}deg) rotateZ(${pose.rotateZ}deg) scale(${pose.scale})`;
+        card.style.opacity = pose.opacity;
+        card.style.zIndex = String(100 - Math.round(Math.abs(relative) * 10));
+        card.style.visibility = pose.opacity <= 0 ? "hidden" : "visible";
+        card.style.pointerEvents = pose.opacity > .1 ? "auto" : "none";
+        card.tabIndex = index === indexAt() ? 0 : -1;
+        card.setAttribute("aria-pressed", String(index === indexAt()));
+        card.classList.toggle("is-center", Math.abs(relative) < .5);
+      });
+    };
+    const resize = () => {
+      const desktop = window.matchMedia("(min-width: 1100px)").matches;
+      size = desktop ? 220 / 126 : 1;
+      spacing = desktop ? Math.min(280, host.clientWidth / 4.4) : Math.min(164, Math.max(128, host.clientWidth / 5.4));
+      draw();
+    };
+    const clear = () => { clearTimeout(timer); animation?.stop(); };
+    const allowed = () => !disposed && inView && !document.hidden && !reduce && !stopped && !interacting && !hovered && !focused;
+    const schedule = (delay = CAROUSEL_INTERVAL) => {
+      clearTimeout(timer);
+      if (allowed()) timer = setTimeout(() => slide(Math.round(phase.get()) + 1, true), delay);
+    };
+    function slide(target, automatic = false, focus = false) {
+      clear();
+      animation = animate(phase, target, {
+        duration: reduce ? 0 : CAROUSEL_DURATION / 1000,
+        ease: carouselEase,
+        onComplete: () => {
+          if (disposed) return;
+          // Normalize only at rest. All relative transforms are periodic, so this is visually identical.
+          phase.set(((target % count) + count) % count);
+          const index = indexAt();
+          setSelected(index);
+          if (focus) cards.current[index]?.focus({ preventScroll: true });
+          schedule(automatic ? CAROUSEL_INTERVAL - CAROUSEL_DURATION : CAROUSEL_INTERVAL);
+        },
+      });
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) schedule(); else clear();
+    }, { threshold: .15 });
+    const resizeObserver = new ResizeObserver(resize);
+    const visibility = () => { if (document.hidden) clear(); else schedule(); };
+    const enter = (event) => { if (event.pointerType === "mouse") { hovered = true; clear(); } };
+    const leave = () => { hovered = false; if (!interacting) slide(Math.round(phase.get())); };
+    const focusIn = () => { focused = true; clear(); };
+    const focusOut = (event) => { if (!host.contains(event.relatedTarget)) { focused = false; slide(Math.round(phase.get())); } };
+    const wheel = (event) => {
+      if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY) || Math.abs(event.deltaX) < 1) return;
+      event.preventDefault();
+      interacting = true;
+      clear();
+      phase.set(phase.get() + Math.max(-120, Math.min(120, event.deltaX * (event.deltaMode === 1 ? 16 : 1))) / spacing);
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => { interacting = false; slide(Math.round(phase.get())); }, 160);
+    };
+    engine.current = {
+      begin() { interacting = true; clear(); return { phase: phase.get(), spacing }; },
+      move(value) { phase.set(value); },
+      end() { interacting = false; slide(Math.round(phase.get())); },
+      select(index, focus = false) { slide(phase.get() + relativePosition(index, phase.get(), count), false, focus); },
+      step(amount) { slide(Math.round(phase.get()) + amount, false, true); },
+    };
+    const unsubscribe = phase.on("change", draw);
+    resize(); observer.observe(host); resizeObserver.observe(host);
+    host.addEventListener("wheel", wheel, { passive: false });
+    host.addEventListener("pointerenter", enter);
+    host.addEventListener("pointerleave", leave);
+    host.addEventListener("focusin", focusIn);
+    host.addEventListener("focusout", focusOut);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      disposed = true; clear(); clearTimeout(wheelTimer); unsubscribe();
+      observer.disconnect(); resizeObserver.disconnect();
+      host.removeEventListener("wheel", wheel);
+      host.removeEventListener("pointerenter", enter); host.removeEventListener("pointerleave", leave);
+      host.removeEventListener("focusin", focusIn); host.removeEventListener("focusout", focusOut);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [phase, reduce, stopped]);
+
+  const finishDrag = (event) => {
+    if (!gesture.current) return;
+    suppressClick.current = gesture.current.dragged;
+    gesture.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    engine.current?.end();
+  };
+  return <section id="skills" className="section section-tinted tech-stack" aria-labelledby="tech-stack-title">
+    <div className="wrap">
+      <SectionTitle number="02" label="INTERACTIVE TECH STACK" title={<><span id="tech-stack-title">The tools behind</span><br /><em>the experience.</em></>} description="A focused frontend toolkit, with room to keep growing. Explore the technologies I work with." />
+      <div ref={stage} className="skills-carousel" role="region" aria-roledescription="carousel" aria-label="Technology skills" aria-describedby="carousel-instructions" tabIndex={0} data-native-cursor
+        onKeyDown={(event) => {
+          if (event.key === " ") { event.preventDefault(); setStopped((value) => !value); }
+          else if (["ArrowLeft", "ArrowRight"].includes(event.key)) { event.preventDefault(); engine.current?.step(event.key === "ArrowRight" ? 1 : -1); }
+          else if (event.key === "Home" || event.key === "End") { event.preventDefault(); engine.current?.select(event.key === "Home" ? 0 : skills.length - 1, true); }
+        }}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          suppressClick.current = false;
+          gesture.current = { ...engine.current?.begin(), x: event.clientX, y: event.clientY, dragged: false };
+        }}
+        onPointerMove={(event) => {
+          const drag = gesture.current;
+          if (!drag) return;
+          const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+          if (!drag.dragged && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) {
+            drag.dragged = true;
+            event.currentTarget.setPointerCapture(event.pointerId);
           }
-          description="A focused frontend toolkit, with room to keep growing. Explore the technologies I work with."
-        />
-        <Reveal className="tech-stack-bar">
-          <span>
-            <Icon name="code" size={17} /> FRONTEND, WITH INTENTION
-          </span>
-          <span>
-            11 technologies <i aria-hidden="true">/</i> 4 areas of focus
-          </span>
-        </Reveal>
-        <div className="tech-stack-groups">
-          {groups.map((group, groupIndex) => (
-            <Reveal
-              key={group.id}
-              className={`tech-group tech-group--${group.id}`}
-              delay={groupIndex * 0.04}
-            >
-              <div className="tech-group-header">
-                <div>
-                  <span className="tech-group-number">0{groupIndex + 1} /</span>
-                  <h3>{group.name}</h3>
-                </div>
-                <p>{group.note}</p>
-              </div>
-              <ul className="tech-card-list" aria-label={group.name}>
-                {group.items.map((item, index) => (
-                  <motion.li
-                    key={item.name}
-                    initial={reduce ? false : { opacity: 0, y: 12 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.15 }}
-                    transition={{
-                      duration: reduce ? 0 : 0.4,
-                      delay: reduce ? 0 : index * 0.055,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      className="tech-card"
-                      aria-label={item.name}
-                      aria-pressed={active === item.name}
-                      aria-describedby={
-                        active === item.name
-                          ? "tech-stack-selection"
-                          : undefined
-                      }
-                      onClick={() => setActive(item.name)}
-                    >
-                      <span
-                        className={`tech-card-logo ${item.float ? "is-floating" : ""}`}
-                        aria-hidden="true"
-                      >
-                        {item.logo ? (
-                          <item.logo size={38} />
-                        ) : (
-                          <span className="tech-rest-mark">
-                            REST
-                            <br />
-                            <small>API</small>
-                          </span>
-                        )}
-                      </span>
-                      <span className="tech-card-name">{item.name}</span>
-                      <span className="tech-card-caption">
-                        {item.learning
-                          ? "Currently learning"
-                          : group.id === "core"
-                            ? "Core frontend"
-                            : "Explore technology"}
-                      </span>
-                      <span className="tech-card-corner" aria-hidden="true">
-                        <Icon
-                          name={active === item.name ? "check" : "arrow"}
-                          size={13}
-                        />
-                      </span>
-                    </button>
-                  </motion.li>
-                ))}
-              </ul>
-            </Reveal>
-          ))}
-        </div>
-        <div
-          className="tech-stack-selection"
-          id="tech-stack-selection"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <span className="tech-selection-symbol" aria-hidden="true">
-            &lt;/&gt;
-          </span>
-          <div>
-            <strong>{selected.name}</strong>
-            <p>{selected.detail}</p>
-          </div>
-          <span className="tech-selection-hint">
-            Select a technology to explore
-          </span>
-        </div>
-        <p className="tech-stack-note">
-          TypeScript and Next.js are part of my learning journey, with
-          beginner-level knowledge.
-        </p>
+          if (drag.dragged) engine.current?.move(drag.phase - dx / drag.spacing);
+        }}
+        onPointerUp={finishDrag} onPointerCancel={finishDrag}
+        onClickCapture={(event) => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
+        <p id="carousel-instructions" className="sr-only">Drag, swipe, or use horizontal trackpad gestures. Arrow keys explore skills. Focus pauses automatic motion; Space stops or restarts it.</p>
+        {skills.map((skill, index) => <button key={skill.icon} ref={(node) => { cards.current[index] = node; }} type="button" className="carousel-card" tabIndex={index === initial ? 0 : -1} aria-label={skill.name} aria-pressed={selected === index} onClick={() => engine.current?.select(index)}>
+          <img src={`/technologies/${skill.icon}.svg`} alt="" width="58" height="58" draggable="false" />
+          <span className="carousel-card-name">{skill.name}</span>
+          <span className={skill.category === "Beginner" ? "carousel-learning" : "carousel-category"}>{skill.category === "Beginner" ? "Currently learning" : skill.category}</span>
+        </button>)}
+        <span className="sr-only" role="status">{stopped ? "Automatic carousel motion stopped." : ""}</span>
       </div>
-    </section>
-  );
+      <p className="carousel-detail">{details[skills[selected].icon]}</p>
+    </div>
+  </section>;
 }

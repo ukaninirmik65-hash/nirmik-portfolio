@@ -41,7 +41,7 @@ export default function Header() {
       }
     };
     const resize = () => {
-      if (innerWidth > 780) setOpen(false);
+      if (innerWidth > 1000) setOpen(false);
     };
     document.addEventListener("keydown", keydown);
     window.addEventListener("resize", resize);
@@ -80,6 +80,7 @@ export default function Header() {
               [
                 "about",
                 "projects",
+                "lab",
                 "services",
                 "experience",
                 "contact",
