@@ -1,5 +1,15 @@
 # Nirmik Ukani — Frontend Developer portfolio
 
+> **Portfolio 2.0 work in progress:** the enhancement branch contains the new Orbit, scroll-linked laptop, particles, NU extrusion and Developer Lab source. Three.js installation/lockfile update, final production build and browser verification are blocked in the agent environment. Run `npm install` before testing; do not deploy this working tree until [the remaining checks](IMPLEMENTATION-PROGRESS.md) pass. Historical verification/ZIP statements below describe the earlier portfolio, not this unverified enhancement.
+
+## Portfolio 2.0 interactive features
+
+The Skills section adds an interactive technology orbit while retaining every skill and beginner distinction. The Projects section features a native-scroll, reversible laptop display using the real Anita Jewellery screenshot and preserves the full filtered project grid. The hero has a subtle Canvas particle layer. A dedicated Developer Lab combines the original NU shape in 3D with a local portfolio terminal and a component styling playground.
+
+The terminal accepts `help`, `about`, `skills`, `projects`, `experience`, `services`, `contact`, `whoami`, `theme dark|light|system`, `clear`, `date` and `exit`. It cannot execute arbitrary code or system commands. The playground exports validated CSS; it does not run user code. Heavy scenes are lazy-loaded and offer semantic HTML/SVG fallbacks; small/coarse/reduced-motion/forced-color devices do not load Three.js.
+
+See [implementation progress](IMPLEMENTATION-PROGRESS.md), [current QA](FINAL-QA-REPORT.md) and [deployment prerequisites](DEPLOYMENT.md). Source-only checks have passed where recorded; no new screenshots or Lighthouse scores are available yet.
+
 A responsive React/Vite portfolio for Nirmik Ukani. It includes Home, About, Skills, Experience, Projects, Services, Work Process, Contact, and a short FAQ. The design uses charcoal, warm white, and a soft green accent, with dark/light modes and purposeful motion.
 
 See [FINAL-QA-REPORT.md](FINAL-QA-REPORT.md) for the current audit, fixed issues, measured Lighthouse scores and remaining limitations. Earlier verification documents contain historical results.

@@ -45,6 +45,7 @@ export const navigation = [
   { id: "skills", name: "Skills" },
   { id: "experience", name: "Experience" },
   { id: "projects", name: "Projects" },
+  { id: "lab", name: "Developer Lab" },
   { id: "services", name: "Services" },
   { id: "process", name: "Work process" },
   { id: "contact", name: "Contact" },
@@ -83,7 +84,7 @@ export const experience = [
   {
     role: "Frontend Developer",
     company: "Cuelix IT",
-    date: "January 2025 — March 2025",
+    date: "January 2025 — March 2026",
     meta: "Full-time · Surat, Gujarat",
     details: [
       "Built responsive web components using HTML, CSS, and JavaScript.",

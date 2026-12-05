@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { analyticsPermitted } from "../utils/consent.js";
 
 const measurementId = import.meta.env.VITE_GA4_MEASUREMENT_ID?.trim() || "";
 const isMeasurementId =
@@ -12,6 +13,7 @@ function currentPageLocation() {
 }
 
 function sendPageView() {
+  if (!analyticsPermitted()) return;
   const pagePath = currentPageLocation();
   if (window[lastPageViewKey] === pagePath) return;
 
@@ -42,6 +44,7 @@ export default function GoogleAnalytics() {
     }
 
     window.gtag("js", new Date());
+    window.gtag("consent", "update", { analytics_storage: "granted" });
     window.gtag("config", measurementId, { send_page_view: false });
     sendPageView();
 
@@ -57,7 +60,17 @@ export default function GoogleAnalytics() {
 }
 
 export function revokeGoogleAnalytics() {
-  if (!isMeasurementId) return;
-  window[`ga-disable-${measurementId}`] = true;
+  if (isMeasurementId) window[`ga-disable-${measurementId}`] = true;
   window.gtag?.("consent", "update", { analytics_storage: "denied" });
+  document.getElementById(scriptId)?.remove();
+  delete window[lastPageViewKey];
+  const domains = location.hostname.split(".");
+  for (const entry of document.cookie.split(";")) {
+    const name = entry.trim().split("=")[0];
+    if (!/^(_ga($|_)|_gid$|_gat($|_))/.test(name)) continue;
+    document.cookie = `${name}=; Max-Age=0; path=/`;
+    for (let index = 0; index < domains.length - 1; index++) {
+      document.cookie = `${name}=; Max-Age=0; path=/; domain=${domains.slice(index).join(".")}`;
+    }
+  }
 }

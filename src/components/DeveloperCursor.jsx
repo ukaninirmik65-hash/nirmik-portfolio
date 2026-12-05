@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./UI.jsx";
 import { cursorMode } from "../utils/interactions.js";
+import { consentEvent, getCurrentConsent } from "../utils/consent.js";
 
 const supportQuery =
   "(hover: hover) and (pointer: fine) and (min-width: 781px) and (prefers-reduced-motion: no-preference) and (forced-colors: none)";
@@ -10,7 +11,7 @@ const preferenceKey = "nirmik-developer-cursor";
 export default function DeveloperCursor() {
   const [enabled, setEnabled] = useState(() => {
     try {
-      return localStorage.getItem(preferenceKey) !== "off";
+      return !getCurrentConsent()?.preferences || localStorage.getItem(preferenceKey) !== "off";
     } catch {
       return true;
     }
@@ -145,11 +146,17 @@ export default function DeveloperCursor() {
   }, [enabled]);
 
   useEffect(() => {
+    const persist = () => {
     try {
-      localStorage.setItem(preferenceKey, enabled ? "on" : "off");
+      if (getCurrentConsent()?.preferences) localStorage.setItem(preferenceKey, enabled ? "on" : "off");
+      else localStorage.removeItem(preferenceKey);
     } catch {
       /* Session preference still works without storage. */
     }
+    };
+    persist();
+    window.addEventListener(consentEvent, persist);
+    return () => window.removeEventListener(consentEvent, persist);
   }, [enabled]);
   const toggle = () => setEnabled((current) => !current);
   return (

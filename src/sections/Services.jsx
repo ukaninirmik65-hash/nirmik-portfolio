@@ -22,7 +22,7 @@ export function Services({ onSelect }) {
           <Reveal
             className="service-card"
             key={service.id}
-            delay={(index % 4) * 0.03}
+            delay={(index % 4) * 0.1}
           >
             <div className="service-top">
               <Icon name={service.icon} size={26} />
@@ -78,7 +78,7 @@ export function Process() {
             <Reveal
               className="process-step"
               key={step.title}
-              delay={index * 0.03}
+              delay={index * 0.1}
             >
               <div className="process-number">
                 <span>0{index + 1}</span>

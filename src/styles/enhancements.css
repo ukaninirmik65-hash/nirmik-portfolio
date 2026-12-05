@@ -1,0 +1,16 @@
+/* Shared refinements for the interactive sections. */
+:root { --radius-panel: 16px; --duration-control: 220ms; --ease-interface: cubic-bezier(.22,1,.36,1); }
+#lab { scroll-margin-top: 100px; }
+.developer-lab .lab-button,.terminal-suggestions button { min-height: 44px; font-size: 14px; }
+.developer-lab .terminal-log,.developer-lab .terminal-prompt input { font-size: 16px; }
+.developer-lab .terminal-footer { font-size: 14px; }
+.developer-lab .lab-introduction > div > p:not(.lab-kicker),.cinema-description { font-size: 16px; }
+.cinema-live-link,.cinema-project-name { font-size: 16px; }
+.three-stage-toolbar p,.three-stage-actions button { font-size: 14px; }
+.three-stage-actions button { min-height: 44px; }
+@media(max-width:1000px) {
+  .desktop-nav,.header-cta { display: none; }
+  .menu-toggle { display: inline-flex; }
+  .mobile-nav { display: flex; flex-direction: column; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 70px); overflow-y: auto; background: var(--bg); border-bottom: 1px solid var(--line); padding-inline: 24px; }
+  .mobile-nav > a { padding-block: 14px; font-size: 16px; }
+}

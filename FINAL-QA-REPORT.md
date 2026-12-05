@@ -1,4 +1,30 @@
-# Final portfolio QA audit — 5 November 2026
+# Portfolio 2.0 verification status — 3 December 2026
+
+**INCOMPLETE / BLOCKED. Do not deploy this working tree yet.** This section supersedes the historical results below for the current enhancement branch.
+
+| Check | Observed result |
+| --- | --- |
+| Original baseline | 28 tests passed; production build passed before enhancement |
+| Latest full test run | 37 passed; one test file failed to import missing `three`; its two geometry cases did not execute |
+| Current production build | Blocked: esbuild cannot read parent directory under current sandbox |
+| Dependency installation | Blocked: npm registry EACCES; offline cache EPERM |
+| Lockfile | Pending regeneration after installing declared Three.js dependency |
+| Editor diagnostics | No errors reported; not proof of runtime correctness |
+| Syntax/focused verification | 50 JS/JSX files parsed; final 9 focused Lab/scroll/theme tests passed |
+| Portrait integrity | Original SHA-256 unchanged |
+| Whitespace check | Passed, LF/CRLF notices only |
+| Browser/visual checks | Not executed successfully: browser host unavailable |
+| Lighthouse/axe/cross-browser | Not executed for this version |
+| Security advisory audit | Blocked by registry access; no vulnerability count claimed |
+| Deployment/real inquiries | Neither performed |
+
+Source for all six features is saved and integrated, but visual polish, geometry/runtime verification, production build and original acceptance criteria remain unfinished. NU bevel/mouse-follow refinements and project camera/reveal choreography need review. The pre-existing CookieConsent edits remain preserved.
+
+See [progress](IMPLEMENTATION-PROGRESS.md), [performance](PERFORMANCE-REPORT.md), [security](SECURITY-AUDIT.md), [accessibility](ACCESSIBILITY-REPORT.md), and [deployment requirements](DEPLOYMENT.md). Run `npm.cmd install`, `npm.cmd test`, `npm.cmd run build` and `npm.cmd audit` in an environment with registry/filesystem access, then resume browser QA with mocked submissions.
+
+---
+
+# Historical final portfolio QA audit — 5 November 2026
 
 ## Result and scope
 

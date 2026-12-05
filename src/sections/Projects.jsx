@@ -1,10 +1,16 @@
-import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { projects } from "../data/portfolio.js";
 import { Icon, Reveal, SectionTitle } from "../components/UI.jsx";
+import ProjectLaptopMockup from "../components/ProjectLaptopMockup.jsx";
 
 const filters = ["All work", "React", "JavaScript", "Websites", "In Progress"];
 function Cover({ project }) {
+  const cover = useRef(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: cover, offset: ["start end", "end start"] });
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 160, damping: 30 });
+  const imageY = useTransform(smoothProgress, [0, 1], [-5, 5]);
   const [failed, setFailed] = useState(false);
   const titles = {
     erp: (
@@ -23,7 +29,7 @@ function Cover({ project }) {
     ),
   };
   return (
-    <div className={`project-visual visual-${project.color}`}>
+    <div ref={cover} className={`project-visual visual-${project.color}`}>
       <div className="cover-header">
         <span>{project.type}</span>
         <Icon name="arrow" size={16} />
@@ -36,7 +42,9 @@ function Cover({ project }) {
             <i />
             <span>{new URL(project.live).hostname}</span>
           </div>
-          <img
+          <div className="browser-image">
+          <motion.img
+            style={reduce ? undefined : { y: imageY, scale: 1.04 }}
             src={project.image}
             alt={`${project.name} actual website screenshot`}
             width="1280"
@@ -44,6 +52,7 @@ function Cover({ project }) {
             loading="lazy"
             onError={() => setFailed(true)}
           />
+          </div>
         </div>
       ) : (
         <div
@@ -161,6 +170,7 @@ export default function Projects() {
           }
           description="Dashboards, storefronts, and a little play. A selection of my frontend work."
         />
+        <ProjectLaptopMockup project={projects.find((project) => project.id === "anita")} />
         <div className="project-toolbar">
           <div
             className="project-filters"
@@ -190,10 +200,10 @@ export default function Projects() {
               <motion.div
                 layout={!reduce}
                 key={project.id}
-                initial={reduce ? false : { opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.1 }}
+                initial={reduce ? false : { opacity: 0, y: 28, scale: 0.97 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true, amount: 0.1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: reduce ? 0 : 0.45, delay: reduce ? 0 : (position % 2) * 0.07, layout: { duration: reduce ? 0 : 0.25 } }}
+                transition={{ duration: reduce ? 0 : 0.75, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : (position % 2) * 0.1, layout: { duration: reduce ? 0 : 0.25 } }}
               >
                 <Card project={project} index={projects.indexOf(project)} />
               </motion.div>

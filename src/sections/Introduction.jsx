@@ -1,11 +1,13 @@
 import BrandLogo from "../components/BrandLogo.jsx";
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { profile, skills, experience } from "../data/portfolio.js";
+import ParticleBackground from "../components/ParticleBackground.jsx";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
+import { profile, experience } from "../data/portfolio.js";
 import InteractiveSkills from "./InteractiveSkills.jsx";
 import {
   Icon,
   Reveal,
+  RevealText,
   Button,
   Socials,
   SectionTitle,
@@ -46,10 +48,11 @@ function Role() {
   );
 }
 
-export function Hero() {
+export function Hero({ ready = true }) {
   const reduce = useReducedMotion();
   return (
-    <section id="home" className="hero wrap" aria-labelledby="hero-title">
+    <motion.section id="home" className="hero wrap" aria-labelledby="hero-title" initial={false} animate={{ opacity: ready ? 1 : 0, y: ready || reduce ? 0 : 16 }} transition={{ duration: reduce ? 0 : 1, ease: [.22, .8, .22, 1] }}>
+      <ParticleBackground />
       <div className="hero-grid">
         <Reveal className="hero-copy">
           <p className="status-pill">
@@ -75,6 +78,7 @@ export function Hero() {
             <Button href="#contact" secondary>
               Let’s build something
             </Button>
+            {profile.resume && <Button href={profile.resume} download secondary>Download Resume</Button>}
           </div>
           <div className="hero-meta">
             <span>
@@ -118,32 +122,7 @@ export function Hero() {
           A little more about me <Icon name="down" size={16} />
         </a>
       </div>
-    </section>
-  );
-}
-
-export function TechBand() {
-  return (
-    <div className="tech-band">
-      <div className="wrap tech-band-inner">
-        <span className="tech-band-label">
-          MY EVERYDAY
-          <br />
-          BUILDING BLOCKS
-        </span>
-        {["react", "javascript", "tailwind", "html", "css", "git"].map(
-          (icon) => {
-            const skill = skills.find((item) => item.icon === icon);
-            return (
-              <span key={icon}>
-                <Icon name={icon} size={23} />
-                {skill.name}
-              </span>
-            );
-          },
-        )}
-      </div>
-    </div>
+    </motion.section>
   );
 }
 
@@ -173,9 +152,9 @@ export function About() {
           </p>
           <Socials compact />
         </Reveal>
-        <Reveal className="about-copy">
-          <p className="lead-copy">{profile.about}</p>
-          <p>{profile.approach}</p>
+        <Reveal className="about-copy" stagger>
+          <RevealText className="lead-copy">{profile.about}</RevealText>
+          <RevealText>{profile.approach}</RevealText>
           <div className="values">
             <span>
               <Icon name="code" size={18} />
@@ -209,6 +188,10 @@ export function Skills() {
 }
 
 export function Experience() {
+  const timeline = useRef(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: timeline, offset: ["start 80%", "end 65%"] });
+  const lineProgress = useSpring(scrollYProgress, { stiffness: 160, damping: 30 });
   return (
     <section id="experience" className="section wrap">
       <SectionTitle
@@ -236,10 +219,12 @@ export function Experience() {
           </p>
           <span className="eyebrow">GUJARAT, INDIA ↗</span>
         </Reveal>
-        <div className="timeline">
-          {experience.map((job) => (
+        <div className="timeline" ref={timeline}>
+          <motion.span className="timeline-progress" aria-hidden="true" style={{ scaleY: reduce ? 1 : lineProgress }} />
+          {experience.map((job, index) => (
             <Reveal
               key={job.role + job.company}
+              delay={index * 0.1}
               className={`job ${job.current ? "current" : ""}`}
             >
               <span className="timeline-dot" />
