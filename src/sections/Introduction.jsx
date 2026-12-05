@@ -1,6 +1,5 @@
 import BrandLogo from "../components/BrandLogo.jsx";
 import ParticleBackground from "../components/ParticleBackground.jsx";
-import ParticlePortrait from "../components/ParticlePortrait.jsx";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 import { profile, experience } from "../data/portfolio.js";
@@ -121,13 +120,17 @@ export function Hero({ ready = true }) {
             <span>THE PERSON BEHIND THE PIXELS</span>
             <Icon name="arrow" size={18} />
           </div>
-          <ParticlePortrait
-            src={profile.photoOptimized}
-            fallbackSrc={profile.photo}
+          <picture className="profile-picture">
+          <source srcSet={profile.photoOptimized} type="image/webp" />
+          <img
+            className="profile-photo"
+            src={profile.photo}
             alt="Professional portrait of Nirmik Ukani wearing a suit and glasses"
             width={profile.photoWidth}
             height={profile.photoHeight}
+            fetchPriority="high"
           />
+          </picture>
           <div className="portrait-caption">
             <div>
               <strong>Nirmik Ukani</strong>
