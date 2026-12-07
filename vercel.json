@@ -1,4 +1,8 @@
 {
+  "rewrites": [
+    { "source": "/particle-demo", "destination": "/index.html" },
+    { "source": "/particle-demo/", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
