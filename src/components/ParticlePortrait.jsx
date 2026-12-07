@@ -89,6 +89,7 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     let inView = true;
     let startTime = 0;
     let hasAssembled = false;
+    let started = false;      // guards the one-time startup after load + decode
 
     let flow = [];            // lightweight particles used only for the assembly
     let mosaic = null;        // offscreen device-resolution image of the photo
@@ -306,8 +307,11 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     );
     const onVisibility = () => { if (!document.hidden) ensureLoop(); };
 
-    image.onload = () => {
-      if (disposed) return;
+    // One-time startup: build the mosaic + flow particles and begin the loop.
+    // Runs only once the image is fully loaded AND decoded (see below).
+    const start = () => {
+      if (started || disposed) return;
+      started = true;
       resize();
       buildMosaic();
       buildFlow();
@@ -324,7 +328,17 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       const fallback = wrap.querySelector(".particle-portrait-fallback");
       if (fallback) fallback.style.display = "block";
     };
+
+    // Start only after the image has fully loaded AND decoded, so the first
+    // frame never races a half-ready bitmap and there is no main-thread decode
+    // hitch partway through the assembly. image.decode() resolves once decoding
+    // is complete; onload is the fallback when decode() is unavailable or
+    // rejects (the image is still usable in that case).
+    image.onload = start;
     image.src = src;
+    if (image.decode) {
+      image.decode().then(start).catch(() => { /* onload / onerror handle it */ });
+    }
 
     return () => {
       disposed = true;
