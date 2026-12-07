@@ -65,7 +65,7 @@ function applyTone(data) {
   }
 }
 
-export default function ParticlePortrait({ src, fallbackSrc, alt, width, height }) {
+export default function ParticlePortrait({ src, fallbackSrc, alt, width, height, ready = true }) {
   const reduce = useReducedMotion();
   const [animated] = useState(() => {
     if (typeof window === "undefined" || !window.matchMedia) return false;
@@ -75,6 +75,16 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
   });
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
+  // `ready` goes true once the entry loader clears and the hero becomes visible.
+  // The mosaic + particles are still built as soon as the image decodes, but the
+  // visible scatter->assemble timeline is held until `ready`, so the animation
+  // plays in front of the user instead of behind the loading overlay.
+  const readyRef = useRef(ready);
+  const kickRef = useRef(() => {});
+  useEffect(() => {
+    readyRef.current = ready;
+    if (ready) kickRef.current();
+  }, [ready]);
 
   useEffect(() => {
     if (!animated || reduce) return;
@@ -223,7 +233,7 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
 
     const draw = (time) => {
       if (disposed) { frame = 0; return; }
-      if (!inView || document.hidden || !W || !flow.length || !mosaic) {
+      if (!readyRef.current || !inView || document.hidden || !W || !flow.length || !mosaic) {
         if (!hasAssembled) startTime = 0;
         frame = 0;
         return;
@@ -281,6 +291,8 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     const ensureLoop = () => {
       if (!frame && !disposed) frame = requestAnimationFrame(draw);
     };
+    // Let the `ready` effect restart the loop when the hero becomes visible.
+    kickRef.current = ensureLoop;
 
     const onMove = (event) => {
       if (event.pointerType === "touch") return;
@@ -342,6 +354,7 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
 
     return () => {
       disposed = true;
+      kickRef.current = () => {};
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();

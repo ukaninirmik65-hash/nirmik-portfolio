@@ -127,6 +127,7 @@ export function Hero({ ready = true }) {
             alt="Professional portrait of Nirmik Ukani wearing a suit and glasses"
             width={profile.photoWidth}
             height={profile.photoHeight}
+            ready={ready}
           />
           <div className="portrait-caption">
             <div>
