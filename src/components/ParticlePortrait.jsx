@@ -44,8 +44,6 @@ function fineCapForDevice() {
 }
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-// Slow, cinematic slow-in / slow-out used for the particle flight.
-const easeInOutQuart = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
 const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
 // Gentle contrast + saturation: a touch of pop and crisp edges while keeping
@@ -102,11 +100,9 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     const pointer = { active: false };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // Cinematic pacing: a slow, gentle assembly rather than a quick snap.
-    const ASSEMBLE = 2600;    // per-particle flight duration
-    const STAGGER = 780;      // spread of start delays (particles ease in over time)
-    const FADE = 760;         // crossfade from flow -> sharp mosaic
-    const INTRO = 520;        // particle fade-in at the very start (no hard pop)
+    const ASSEMBLE = 1150;    // per-particle flight duration
+    const STAGGER = 320;      // spread of start delays
+    const FADE = 320;         // crossfade from flow -> sharp mosaic
     const PAR = 7;            // max parallax shift (css px)
 
     const image = new Image();
@@ -159,8 +155,6 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
             iy: j,
             color: `rgb(${sid[p]},${sid[p + 1]},${sid[p + 2]})`,
             delay: Math.random() * STAGGER,
-            seed: Math.random() * Math.PI * 2,
-            drift: 0.6 + Math.random() * 0.8, // gentle per-particle wobble amount
             sx: 0,
             sy: 0,
           });
@@ -176,9 +170,7 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       const spread = Math.max(W, H);
       for (const d of flow) {
         const angle = Math.random() * Math.PI * 2;
-        // Gentler spread than before so the scatter reads as a soft cloud, not
-        // an aggressive explosion the face has to fight back from.
-        const radius = (0.2 + Math.random() * 0.55) * spread;
+        const radius = (0.35 + Math.random() * 0.75) * spread;
         d.sx = cx + Math.cos(angle) * radius;
         d.sy = cy + Math.sin(angle) * radius;
       }
@@ -250,22 +242,15 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
         const ex = tileW + 0.8;
         const ey = tileH + 0.8;
         ctx.clearRect(0, 0, W, H);
-        // Fade the whole particle layer in at the very start so nothing pops.
-        ctx.globalAlpha = Math.min(1, elapsed / INTRO);
         for (const d of flow) {
-          const e = easeInOutQuart(Math.max(0, Math.min(1, (elapsed - d.delay) / ASSEMBLE)));
+          const e = easeInOutCubic(Math.max(0, Math.min(1, (elapsed - d.delay) / ASSEMBLE)));
           const hx = d.ix * tileW;
           const hy = d.iy * tileH;
-          // Gentle wobble that fades out as the particle settles → organic, not jittery.
-          const wobble = (1 - e) * 5 * d.drift;
-          const dx = Math.sin(elapsed * 0.0011 * d.drift + d.seed) * wobble;
-          const dy = Math.cos(elapsed * 0.0009 * d.drift + d.seed) * wobble;
-          const x = d.sx + (hx - d.sx) * e + dx;
-          const y = d.sy + (hy - d.sy) * e + dy;
+          const x = d.sx + (hx - d.sx) * e;
+          const y = d.sy + (hy - d.sy) * e;
           ctx.fillStyle = d.color;
           ctx.fillRect(x, y, ex, ey);
         }
-        ctx.globalAlpha = 1;
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -326,8 +311,6 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       resize();
       buildMosaic();
       buildFlow();
-      // Image is ready — drop the loading state so the loader never lingers.
-      wrap.classList.add("is-ready");
       resizeObserver.observe(wrap);
       intersectionObserver.observe(wrap);
       wrap.addEventListener("pointermove", onMove, { passive: true });
@@ -337,22 +320,11 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
     };
     image.onerror = () => {
       if (disposed) return;
-      // Graceful fallback: reveal the original <img> so the portrait is always shown.
-      wrap.classList.add("is-ready");
       canvas.style.display = "none";
       const fallback = wrap.querySelector(".particle-portrait-fallback");
-      if (fallback) {
-        fallback.style.display = "block";
-        fallback.setAttribute("aria-hidden", "false");
-      }
+      if (fallback) fallback.style.display = "block";
     };
-    // Preload: decode before we start so generation never races a half-loaded image.
-    if (image.decode) {
-      image.src = src;
-      image.decode().catch(() => { /* onload/onerror still handle it */ });
-    } else {
-      image.src = src;
-    }
+    image.src = src;
 
     return () => {
       disposed = true;
@@ -390,7 +362,6 @@ export default function ParticlePortrait({ src, fallbackSrc, alt, width, height 
       style={{ aspectRatio: `${width} / ${height}` }}
     >
       <canvas ref={canvasRef} aria-hidden="true" />
-      <span className="particle-portrait-loader" aria-hidden="true" />
       <img className="particle-portrait-fallback" src={fallbackSrc} alt="" aria-hidden="true" />
     </div>
   );

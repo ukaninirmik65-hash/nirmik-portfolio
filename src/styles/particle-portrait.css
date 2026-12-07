@@ -13,31 +13,6 @@
   height: 100%;
   touch-action: pan-y;
 }
-/* Subtle loading state: a soft emerald shimmer shown until the image is ready.
-   Removed from JS (adds .is-ready) so it never lingers once loaded. */
-.particle-portrait-loader {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 1;
-  transition: opacity 0.5s ease;
-  background:
-    radial-gradient(60% 45% at 50% 42%, rgba(208, 239, 156, 0.1), transparent 70%),
-    linear-gradient(100deg, transparent 30%, rgba(208, 239, 156, 0.08) 50%, transparent 70%);
-  background-size: 100% 100%, 220% 100%;
-  animation: pp-shimmer 1.6s linear infinite;
-}
-.particle-portrait.is-ready .particle-portrait-loader {
-  opacity: 0;
-}
-@keyframes pp-shimmer {
-  0% { background-position: 0 0, -60% 0; }
-  100% { background-position: 0 0, 160% 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .particle-portrait-loader { animation: none; }
-}
-
 /* Hidden unless the source image fails to load (then revealed from JS). */
 .particle-portrait-fallback {
   display: none;
